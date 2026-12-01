@@ -36,6 +36,24 @@ class GuidedSessionPlayerViewModelTest {
     )
 
     @Test
+    fun sessionStartsInUpNextBreakForFirstExerciseWithoutPauseOverlay() {
+        val viewModel = GuidedSessionPlayerViewModel(
+            audioCueService = FakeAudioCueService(),
+            exercises = listOf(bilateralFirstExercise, unilateralSecondExercise),
+        )
+        val initialState = viewModel.state.value
+
+        assertEquals(GuidedPlayerMode.BREAK, initialState.mode)
+        assertTrue(initialState.isUpNextBreak)
+        assertFalse(initialState.isBetweenSetsRest)
+        assertFalse(initialState.isControlsVisible)
+        assertFalse(initialState.isPaused)
+        assertEquals(0, initialState.currentExerciseIndex)
+        assertEquals(8, initialState.breakDurationSeconds)
+        assertEquals(8, initialState.remainingBreakSeconds)
+    }
+
+    @Test
     fun bilateralExerciseCompletesLeftIntoThreeSecondSwitchSidesThenAdvancesToBreakAndCheckIn() = runTest {
         val fakeAudio = FakeAudioCueService()
         val viewModel = GuidedSessionPlayerViewModel(
@@ -44,6 +62,11 @@ class GuidedSessionPlayerViewModelTest {
             exercises = listOf(bilateralFirstExercise, unilateralSecondExercise),
             breakDurationSeconds = 5,
         )
+
+        // Starts in Up Next break for Exercise 1 -> enter Active
+        assertEquals(GuidedPlayerMode.BREAK, viewModel.state.value.mode)
+        viewModel.onIntent(GuidedSessionPlayerIntent.SkipBreak)
+        assertEquals(GuidedPlayerMode.ACTIVE, viewModel.state.value.mode)
 
         // Rep 1 -> Rep 2 on Left Side
         viewModel.onIntent(GuidedSessionPlayerIntent.CompleteRepetitionCycle)
@@ -116,6 +139,7 @@ class GuidedSessionPlayerViewModelTest {
             audioCueService = FakeAudioCueService(),
             exercises = listOf(bilateralFirstExercise),
         )
+        viewModel.onIntent(GuidedSessionPlayerIntent.SkipBreak)
 
         viewModel.onIntent(
             GuidedSessionPlayerIntent.UpdatePlaybackPhase(
@@ -178,25 +202,27 @@ class GuidedSessionPlayerViewModelTest {
     }
 
     @Test
-    fun sessionAndExerciseDurationsAccountForBilateralSwitchSidesAndDefaultTenSecondBreaks() {
+    fun sessionAndExerciseDurationsAccountForBilateralSwitchSidesAndDefaultEightSecondBreaks() {
         val viewModel = GuidedSessionPlayerViewModel(
             audioCueService = FakeAudioCueService(),
             exercises = listOf(bilateralFirstExercise, unilateralSecondExercise),
         )
         val initialState = viewModel.state.value
 
-        // Default break is 10s
-        assertEquals(10, initialState.breakDurationSeconds)
-        // bilateralFirstExercise: 2*6s * 2 sides + 3s switch = 27s; unilateralSecond: 1*6s = 6s; 1 break = 10s -> 43s
-        assertEquals(27, bilateralFirstExercise.totalDurationSeconds(10))
-        assertEquals(6, unilateralSecondExercise.totalDurationSeconds(10))
-        assertEquals(43, initialState.totalSessionDurationSeconds)
-        assertEquals(43, initialState.remainingSessionSeconds(currentCycleProgress = 0f))
+        // Default break is 8s; session starts in Up Next for Exercise 1
+        assertEquals(8, initialState.breakDurationSeconds)
+        // bilateralFirstExercise: 2*6s * 2 sides + 3s switch = 27s; unilateralSecond: 1*6s = 6s; 2 Up Next breaks = 16s -> 49s
+        assertEquals(27, bilateralFirstExercise.totalDurationSeconds(8))
+        assertEquals(6, unilateralSecondExercise.totalDurationSeconds(8))
+        assertEquals(49, initialState.totalSessionDurationSeconds)
+        assertEquals(49, initialState.remainingSessionSeconds(currentCycleProgress = 0f))
         assertEquals(0f, initialState.currentExerciseProgressFraction(currentCycleProgress = 0f), 0.001f)
 
-        // Halfway through Rep 1 (3s elapsed) -> 40s remaining, 9s left on current side
-        assertEquals(40, initialState.remainingSessionSeconds(currentCycleProgress = 0.5f))
-        assertEquals(9f, initialState.remainingActiveSideSeconds(currentCycleProgress = 0.5f), 0.01f)
+        // Enter Exercise 1 Active -> 41s remaining; halfway through Rep 1 (3s elapsed) -> 38s remaining, 9s left on current side
+        viewModel.onIntent(GuidedSessionPlayerIntent.SkipBreak)
+        val activeState = viewModel.state.value
+        assertEquals(38, activeState.remainingSessionSeconds(currentCycleProgress = 0.5f))
+        assertEquals(9f, activeState.remainingActiveSideSeconds(currentCycleProgress = 0.5f), 0.01f)
 
         // Final 3 seconds of active side on Rep 2 (halfway through 6s rep)
         viewModel.onIntent(GuidedSessionPlayerIntent.CompleteRepetitionCycle)
@@ -214,12 +240,15 @@ class GuidedSessionPlayerViewModelTest {
         val viewModel = GuidedSessionPlayerViewModel(
             audioCueService = FakeAudioCueService(),
             exercises = listOf(multiSetExercise, unilateralSecondExercise),
-            breakDurationSeconds = 10,
+            breakDurationSeconds = 8,
         )
 
-        // multiSetExercise: 2 sets * 10s + 10s between-set break = 30s; second exercise = 6s; between-exercise break = 10s -> 46s
-        assertEquals(30, multiSetExercise.totalDurationSeconds(10))
-        assertEquals(46, viewModel.state.value.totalSessionDurationSeconds)
+        // multiSetExercise: 2 sets * 10s + 8s between-set break = 28s; second exercise = 6s; 2 Up Next breaks = 16s -> 50s
+        assertEquals(28, multiSetExercise.totalDurationSeconds(8))
+        assertEquals(50, viewModel.state.value.totalSessionDurationSeconds)
+
+        // Enter Active for Set 1
+        viewModel.onIntent(GuidedSessionPlayerIntent.SkipBreak)
 
         // Complete Set 1 (2 reps) -> enters between-sets Break for Set 2 on same exercise
         viewModel.onIntent(GuidedSessionPlayerIntent.CompleteRepetitionCycle)

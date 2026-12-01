@@ -24,7 +24,7 @@ import kotlin.math.sin
 object ExercisePoseEvaluator {
     const val FLOOR_MAT_BASELINE_Y: Float = 158f
     private const val PLANTED_DISTAL_THRESHOLD: Float = 3.0f
-    private const val MAX_HOLD_SPAN_MULTIPLIER: Float = 0.65f
+    private const val MAX_HOLD_SPAN_MULTIPLIER: Float = 0.90f
     private const val HEAD_BOUNDING_RADIUS: Float = 12.5f
     private const val LIMB_BOUNDING_RADIUS: Float = 7.5f
     private const val BOUNDING_PADDING: Float = 4.0f

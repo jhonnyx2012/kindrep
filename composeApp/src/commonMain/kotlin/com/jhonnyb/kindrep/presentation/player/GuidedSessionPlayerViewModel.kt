@@ -27,6 +27,9 @@ class GuidedSessionPlayerViewModel(
         GuidedSessionPlayerState(
             routineName = routineName,
             exercises = exercises,
+            mode = GuidedPlayerMode.BREAK,
+            isBetweenSetsBreak = false,
+            isControlsVisible = false,
             breakDurationSeconds = breakDurationSeconds,
             totalBreakSeconds = breakDurationSeconds,
             remainingBreakSeconds = breakDurationSeconds,

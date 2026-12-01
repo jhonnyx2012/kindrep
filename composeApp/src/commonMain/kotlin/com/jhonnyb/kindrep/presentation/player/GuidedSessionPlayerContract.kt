@@ -45,7 +45,7 @@ data class GuidedSessionPlayerState(
 
     val totalSessionDurationSeconds: Int
         get() = exercises.sumOf { it.totalDurationSeconds(breakDurationSeconds) } +
-            (exercises.size - 1).coerceAtLeast(0) * breakDurationSeconds
+            exercises.size * breakDurationSeconds
 
     fun remainingSessionSeconds(currentCycleProgress: Float): Int {
         val futureExercisesSeconds = exercises
@@ -154,7 +154,7 @@ data class GuidedSessionPlayerState(
         }
 
     companion object {
-        const val DEFAULT_BREAK_SECONDS: Int = 10
+        const val DEFAULT_BREAK_SECONDS: Int = 8
         const val SWITCH_SIDES_DURATION_SECONDS: Int = 3
         const val BREAK_EXTENSION_SECONDS: Int = 5
         const val MINIMUM_PHASE_CHANGE_INTERVAL_MILLISECONDS: Long = 1_000L
