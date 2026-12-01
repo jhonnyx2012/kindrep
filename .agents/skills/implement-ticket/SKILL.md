@@ -27,7 +27,8 @@ Use this procedure to take a roadmap ticket from Trello card to verified cross-p
 3. **Surface Key Decisions Early:** Call out architectural choices, ambiguities, or scope trims upfront—such as:
    - Single-shot `suspend` queries vs. cold reactive `Flow`s (avoid unnecessary invalidation tracking for static data).
    - Avoiding pass-through UseCase boilerplate (`ViewModel`s inject `:domain` repositories directly when a single repository suffices; put pure domain calculations directly on `:domain` models).
-   - Simplifying redundant UI controls (e.g., dropping duplicate add CTAs when a header `+ New` already exists) and dropping unused toggles, stubs, or dead properties rather than building speculative scaffolding.
+   - Simplifying redundant UI controls (e.g., dropping duplicate add CTAs when a header `+ New` already exists) and dropping unused toggles, stubs, or dead properties rather than building speculative scaffolding—after confirming no dormant bridge is intentionally reserved for a planned milestone.
+   - **Interactive Prototype for Subjective UX:** When a ticket involves subjective sensory feel (audio/TTS palettes, timing, motion, or multi-step interactions), offer a quick interactive HTML preview (`generative_ui`) during planning so the user can audition and lock in choices before writing Kotlin.
    - Any schema, architecture, or rule documentation (`docs/ARCHITECTURE.md`, `AGENTS.md`, `.agents/rules/`) that should stay in sync with the change.
 4. **Split Into Sequential, Independently Verifiable Tasks:**
    - Break the active screen or ticket into **2–4 ordered tasks** (typically bottom-up by dependency layer: `:domain` helpers/contracts → `:data` persistence/sources → `:composeApp` MVI/DI/tests → decomposed Compose UI & navigation).
@@ -35,19 +36,20 @@ Use this procedure to take a roadmap ticket from Trello card to verified cross-p
 5. **Incorporate Review Feedback:** If the user comments on the plan, update the plan (and any harness docs they request) before starting Task 1.
 
 ## Phase 3: Execute & Verify One Task at a Time
-1. **Track Progress Live:** Use `update_steps` to show the active task's sub-steps.
-2. **Enforce Engineering Invariants:**
+1. **Move Card to `🚧 In Progress`:** As soon as the user approves `implementation_plan.md` and Task 1 begins, move the active Trello card to `🚧 In Progress` (unless it is already there).
+2. **Track Progress Live:** Use `update_steps` to show the active task's sub-steps.
+3. **Enforce Engineering Invariants:**
    - Respect strict `:domain` → `:data` → `:composeApp` boundaries (never leak database entities, DataStore keys, or platform types outside their owning module).
    - Keep `:domain` models deeply immutable (`val` only, read-only collections).
    - Follow Model-View-Intent (`State`, `Intent`, `Effect`, single `onIntent(...)`) and keep UI screens decomposed, localized, landscape/tablet-ready, and limited to one `@Preview` per visual file.
    - Ship business-driven unit tests in the same task (real local drivers or stateful fakes proving invariants, boundaries, and side effects; zero dead code or leftover legacy stubs).
-3. **Verify Every Task Locally:**
+4. **Verify Every Task Locally:**
    - Run the full multi-module verification harness (`powershell -ExecutionPolicy Bypass -File .\scripts\verify.ps1` on Windows, or the Gradle command in `AGENTS.md`).
    - Fix any failures and re-run until green.
-4. **Checkpoint Between Tasks:** Report a concise summary of files changed and verification results after each task, and wait for the user's go-ahead before starting the next task (unless they asked to batch multiple tasks).
+5. **Checkpoint Between Tasks:** Report a concise summary of files changed and verification results after each task, and wait for the user's go-ahead before starting the next task (unless they asked to batch multiple tasks).
 
 ## Phase 4: Walkthrough, Push, Remote CI & Board Sync
-1. **Create/Update `walkthrough.md`:** Once all tasks pass locally, document the completed changes, test suites, and verification results.
+1. **Create/Update `walkthrough.md` & On-Device Checklist:** Once all tasks pass locally, document the completed changes, test suites, verification results, and a concise **"How to Verify on Device"** checklist (exact user actions and expected behavior) so the user can test manually before committing.
 2. **Commit & Push (On User Confirmation):**
    - Review `git status` to ensure only intended files are included.
    - Commit with a clear conventional commit message (`feat(...)`, `fix(...)`, `refactor(...)`, etc.) and push to the target branch.
@@ -56,3 +58,4 @@ Use this procedure to take a roadmap ticket from Trello card to verified cross-p
    - If a remote job fails, diagnose, fix, re-verify locally, and re-push before updating Trello.
 4. **Update Trello Only After CI Passes:**
    - Move the card to `✅ Done`, mark it complete (`mark_done`), and post a concise completion comment linking the commit SHA and passing CI run URL.
+   - If the ticket spawns any follow-up cards, confirm with the user whether each belongs in `📝 To Do (MVP)` or `📋 Backlog (V1.1+)` before creating it.
