@@ -11,10 +11,17 @@ enum class GuidedPlayerMode {
     BREAK,
 }
 
+enum class GuidedSessionLoadError {
+    ROUTINE_NOT_FOUND,
+    ROUTINE_EMPTY,
+}
+
 @Immutable
 data class GuidedSessionPlayerState(
-    val routineName: String,
-    val exercises: List<GuidedExerciseItem>,
+    val routineName: String = "",
+    val exercises: List<GuidedExerciseItem> = emptyList(),
+    val isLoading: Boolean = false,
+    val loadError: GuidedSessionLoadError? = null,
     val currentExerciseIndex: Int = 0,
     val mode: GuidedPlayerMode = GuidedPlayerMode.ACTIVE,
     val currentSide: ExerciseSide = ExerciseSide.LEFT,
@@ -31,6 +38,13 @@ data class GuidedSessionPlayerState(
     val currentPhase: ExercisePhase = ExercisePhase.EXTEND,
     val remainingHoldSeconds: Int = 0,
 ) {
+    val currentExerciseOrNull: GuidedExerciseItem?
+        get() = if (exercises.isEmpty()) {
+            null
+        } else {
+            exercises[currentExerciseIndex.coerceIn(0, exercises.lastIndex)]
+        }
+
     val currentExercise: GuidedExerciseItem
         get() = exercises[currentExerciseIndex.coerceIn(0, exercises.lastIndex)]
 
@@ -44,46 +58,51 @@ data class GuidedSessionPlayerState(
         get() = mode == GuidedPlayerMode.BREAK && !isBetweenSetsBreak
 
     val totalSessionDurationSeconds: Int
-        get() = exercises.sumOf { it.totalDurationSeconds(breakDurationSeconds) } +
-            exercises.size * breakDurationSeconds
+        get() = if (exercises.isEmpty()) {
+            0
+        } else {
+            exercises.sumOf { it.totalDurationSeconds(breakDurationSeconds) } +
+                exercises.size * breakDurationSeconds
+        }
 
     fun remainingSessionSeconds(currentCycleProgress: Float): Int {
+        val activeExercise = currentExerciseOrNull ?: return 0
         val futureExercisesSeconds = exercises
             .drop(currentExerciseIndex + 1)
             .sumOf { it.totalDurationSeconds(breakDurationSeconds) }
         val futureExerciseBreaksCount = (exercises.size - 1 - currentExerciseIndex).coerceAtLeast(0)
         val futureExerciseBreaksSeconds = futureExerciseBreaksCount * breakDurationSeconds
 
-        val safeTotalSets = currentExercise.sets.coerceAtLeast(1)
+        val safeTotalSets = activeExercise.sets.coerceAtLeast(1)
         val remainingSetsAfterCurrent = (safeTotalSets - currentSet).coerceAtLeast(0)
         val futureSetsInCurrentExerciseSeconds = remainingSetsAfterCurrent *
-            (currentExercise.singleSetDurationSeconds + breakDurationSeconds)
+            (activeExercise.singleSetDurationSeconds + breakDurationSeconds)
 
         val currentExerciseRemainingSeconds = when (mode) {
             GuidedPlayerMode.BREAK -> {
                 if (isBetweenSetsBreak) {
                     remainingBreakSeconds +
-                        currentExercise.singleSetDurationSeconds +
+                        activeExercise.singleSetDurationSeconds +
                         futureSetsInCurrentExerciseSeconds
                 } else {
-                    remainingBreakSeconds + currentExercise.totalDurationSeconds(breakDurationSeconds)
+                    remainingBreakSeconds + activeExercise.totalDurationSeconds(breakDurationSeconds)
                 }
             }
 
             GuidedPlayerMode.SWITCH_SIDES -> {
                 remainingSwitchSidesSeconds +
-                    currentExercise.singleSideDurationSeconds +
+                    activeExercise.singleSideDurationSeconds +
                     futureSetsInCurrentExerciseSeconds
             }
 
             GuidedPlayerMode.ACTIVE -> {
-                val activeSideDuration = currentExercise.singleSideDurationSeconds
+                val activeSideDuration = activeExercise.singleSideDurationSeconds
                 val completedRepsInSide = (currentRepetition - 1).coerceAtLeast(0)
                 val elapsedInCurrentSide = (completedRepsInSide + currentCycleProgress.coerceIn(0f, 1f)) *
-                    currentExercise.repetitionPaceSeconds
+                    activeExercise.repetitionPaceSeconds
                 val remainingInCurrentSide = (activeSideDuration - elapsedInCurrentSide)
                     .coerceAtLeast(0f)
-                val secondSideAndSwitch = if (currentExercise.isBilateral && currentSide == ExerciseSide.LEFT) {
+                val secondSideAndSwitch = if (activeExercise.isBilateral && currentSide == ExerciseSide.LEFT) {
                     SWITCH_SIDES_DURATION_SECONDS + activeSideDuration
                 } else {
                     0
@@ -99,17 +118,19 @@ data class GuidedSessionPlayerState(
 
     fun remainingActiveSideSeconds(currentCycleProgress: Float): Float {
         if (mode != GuidedPlayerMode.ACTIVE) return 0f
-        val activeSideDuration = currentExercise.singleSideDurationSeconds.toFloat()
+        val activeExercise = currentExerciseOrNull ?: return 0f
+        val activeSideDuration = activeExercise.singleSideDurationSeconds.toFloat()
         val completedRepsInSide = (currentRepetition - 1).coerceAtLeast(0)
         val elapsedInCurrentSide = (completedRepsInSide + currentCycleProgress.coerceIn(0f, 1f)) *
-            currentExercise.repetitionPaceSeconds
+            activeExercise.repetitionPaceSeconds
         return (activeSideDuration - elapsedInCurrentSide).coerceAtLeast(0f)
     }
 
     fun currentExerciseProgressFraction(currentCycleProgress: Float): Float {
-        val total = currentExercise.totalDurationSeconds(breakDurationSeconds).coerceAtLeast(1).toFloat()
-        val singleSetDuration = currentExercise.singleSetDurationSeconds.toFloat()
-        val activeSideDuration = currentExercise.singleSideDurationSeconds.toFloat()
+        val activeExercise = currentExerciseOrNull ?: return 0f
+        val total = activeExercise.totalDurationSeconds(breakDurationSeconds).coerceAtLeast(1).toFloat()
+        val singleSetDuration = activeExercise.singleSetDurationSeconds.toFloat()
+        val activeSideDuration = activeExercise.singleSideDurationSeconds.toFloat()
         val completedSetsCount = (currentSet - 1).coerceAtLeast(0)
 
         val elapsed = when (mode) {
@@ -132,7 +153,7 @@ data class GuidedSessionPlayerState(
 
             GuidedPlayerMode.ACTIVE -> {
                 val priorSetsElapsed = completedSetsCount * (singleSetDuration + breakDurationSeconds)
-                val priorSideOffset = if (currentExercise.isBilateral && currentSide == ExerciseSide.RIGHT) {
+                val priorSideOffset = if (activeExercise.isBilateral && currentSide == ExerciseSide.RIGHT) {
                     activeSideDuration + SWITCH_SIDES_DURATION_SECONDS
                 } else {
                     0f
@@ -140,7 +161,7 @@ data class GuidedSessionPlayerState(
                 val completedReps = (currentRepetition - 1).coerceAtLeast(0)
                 priorSetsElapsed + priorSideOffset +
                     (completedReps + currentCycleProgress.coerceIn(0f, 1f)) *
-                    currentExercise.repetitionPaceSeconds
+                    activeExercise.repetitionPaceSeconds
             }
         }
         return (elapsed / total).coerceIn(0f, 1f)
@@ -184,6 +205,10 @@ sealed interface GuidedSessionPlayerIntent {
 }
 
 sealed interface GuidedSessionPlayerEffect {
-    data class NavigateToPostSessionCheckIn(val routineName: String) : GuidedSessionPlayerEffect
+    data class NavigateToPostSessionCheckIn(
+        val sessionLogId: String,
+        val routineName: String,
+    ) : GuidedSessionPlayerEffect
+
     data object NavigateBack : GuidedSessionPlayerEffect
 }

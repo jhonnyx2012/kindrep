@@ -1,13 +1,16 @@
 package com.jhonnyb.kindrep.presentation.player
 
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.jhonnyb.kindrep.domain.model.ExerciseExecutionMode
 import com.jhonnyb.kindrep.domain.model.ExercisePhase
 import com.jhonnyb.kindrep.domain.model.ExerciseSide
-import com.jhonnyb.kindrep.domain.model.GuidedExerciseItem
-import com.jhonnyb.kindrep.domain.model.RoutineOverview
+import com.jhonnyb.kindrep.domain.model.SessionExerciseLog
+import com.jhonnyb.kindrep.domain.model.SessionLog
+import com.jhonnyb.kindrep.domain.repository.RoutineRepository
+import com.jhonnyb.kindrep.domain.repository.SessionLogRepository
 import com.jhonnyb.kindrep.domain.service.AudioCueKeys
 import com.jhonnyb.kindrep.domain.service.AudioCueService
-import com.jhonnyb.kindrep.ui.animation.ExerciseChoreographyCatalog
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -15,24 +18,25 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlin.time.Clock
 
 class GuidedSessionPlayerViewModel(
+    private val routineRepository: RoutineRepository,
+    private val sessionLogRepository: SessionLogRepository,
     private val audioCueService: AudioCueService,
-    routineName: String = RoutineOverview.sampleLowerBackRecovery().name,
-    exercises: List<GuidedExerciseItem> = ExerciseChoreographyCatalog.sampleLowerBackSessionExercises(),
-    breakDurationSeconds: Int = GuidedSessionPlayerState.DEFAULT_BREAK_SECONDS,
+    private val routineIdentifier: String? = null,
+    private val currentTimeMillisProvider: () -> Long = {
+        Clock.System.now().toEpochMilliseconds()
+    },
 ) : ViewModel() {
 
     private val mutableState = MutableStateFlow(
         GuidedSessionPlayerState(
-            routineName = routineName,
-            exercises = exercises,
+            isLoading = true,
             mode = GuidedPlayerMode.BREAK,
             isBetweenSetsBreak = false,
             isControlsVisible = false,
-            breakDurationSeconds = breakDurationSeconds,
-            totalBreakSeconds = breakDurationSeconds,
-            remainingBreakSeconds = breakDurationSeconds,
         ),
     )
     val state: StateFlow<GuidedSessionPlayerState> = mutableState.asStateFlow()
@@ -40,11 +44,25 @@ class GuidedSessionPlayerViewModel(
     private val effectChannel = Channel<GuidedSessionPlayerEffect>(capacity = Channel.BUFFERED)
     val effects: Flow<GuidedSessionPlayerEffect> = effectChannel.receiveAsFlow()
 
+    private var loadedRoutineId: String? = null
+    private var sessionStartedAtEpochMilliseconds: Long = 0L
+    private var hasFinishedSession: Boolean = false
     private var wasPausedBeforeInfoSheet: Boolean = false
     private var lastPhaseChangeMilliseconds: Long =
         -GuidedSessionPlayerState.MINIMUM_PHASE_CHANGE_INTERVAL_MILLISECONDS
+    private val exerciseRecordsByIndex: MutableMap<Int, ExerciseCompletionRecord> = mutableMapOf()
+
+    init {
+        loadRoutine()
+    }
 
     fun onIntent(intent: GuidedSessionPlayerIntent) {
+        if (intent is GuidedSessionPlayerIntent.ExitSession) {
+            effectChannel.trySend(GuidedSessionPlayerEffect.NavigateBack)
+            return
+        }
+        if (!isSessionReady()) return
+
         when (intent) {
             GuidedSessionPlayerIntent.TogglePause -> handleTogglePause()
             GuidedSessionPlayerIntent.PreviousExercise -> handlePreviousExercise()
@@ -59,10 +77,72 @@ class GuidedSessionPlayerViewModel(
             GuidedSessionPlayerIntent.CompleteRepetitionCycle -> handleCompleteRepetitionCycle()
             is GuidedSessionPlayerIntent.UpdatePlaybackPhase -> handleUpdatePlaybackPhase(intent)
             GuidedSessionPlayerIntent.TickTimerSecond -> handleTickTimerSecond()
-            GuidedSessionPlayerIntent.ExitSession -> effectChannel.trySend(
-                GuidedSessionPlayerEffect.NavigateBack,
-            )
+            GuidedSessionPlayerIntent.ExitSession -> Unit
         }
+    }
+
+    private fun loadRoutine() {
+        val targetRoutineId = routineIdentifier?.takeIf { it.isNotBlank() }
+        if (targetRoutineId == null) {
+            mutableState.update {
+                it.copy(
+                    isLoading = false,
+                    loadError = GuidedSessionLoadError.ROUTINE_NOT_FOUND,
+                )
+            }
+            return
+        }
+
+        viewModelScope.launch {
+            val routineWithExercises = routineRepository.getRoutineById(targetRoutineId)
+            if (routineWithExercises == null) {
+                mutableState.update {
+                    it.copy(
+                        isLoading = false,
+                        loadError = GuidedSessionLoadError.ROUTINE_NOT_FOUND,
+                    )
+                }
+                return@launch
+            }
+
+            if (routineWithExercises.exercises.isEmpty()) {
+                mutableState.update {
+                    it.copy(
+                        routineName = routineWithExercises.routine.name,
+                        isLoading = false,
+                        loadError = GuidedSessionLoadError.ROUTINE_EMPTY,
+                    )
+                }
+                return@launch
+            }
+
+            val guidedExercises = routineWithExercises.exercises.map { it.toGuidedExerciseItem() }
+            val breakSeconds = routineWithExercises.routine.breakDurationSeconds.coerceAtLeast(0)
+            loadedRoutineId = routineWithExercises.routine.id
+            sessionStartedAtEpochMilliseconds = currentTimeMillisProvider()
+            mutableState.update {
+                GuidedSessionPlayerState(
+                    routineName = routineWithExercises.routine.name,
+                    exercises = guidedExercises,
+                    isLoading = false,
+                    loadError = null,
+                    mode = GuidedPlayerMode.BREAK,
+                    isBetweenSetsBreak = false,
+                    isControlsVisible = false,
+                    breakDurationSeconds = breakSeconds,
+                    totalBreakSeconds = breakSeconds,
+                    remainingBreakSeconds = breakSeconds,
+                )
+            }
+        }
+    }
+
+    private fun isSessionReady(): Boolean {
+        val currentState = mutableState.value
+        return !currentState.isLoading &&
+            currentState.loadError == null &&
+            currentState.exercises.isNotEmpty() &&
+            !hasFinishedSession
     }
 
     private fun handleTogglePause() {
@@ -102,6 +182,22 @@ class GuidedSessionPlayerViewModel(
 
     private fun handleNextExercise() {
         val currentState = mutableState.value
+        val activeExercise = currentState.currentExercise
+        val completedSets = (currentState.currentSet - 1).coerceAtLeast(0)
+        val completedRepsOrSeconds = if (
+            currentState.mode == GuidedPlayerMode.ACTIVE &&
+            activeExercise.mode == ExerciseExecutionMode.REPETITIONS
+        ) {
+            (currentState.currentRepetition - 1).coerceAtLeast(0)
+        } else {
+            0
+        }
+        exerciseRecordsByIndex[currentState.currentExerciseIndex] = ExerciseCompletionRecord(
+            completedSets = completedSets,
+            completedRepetitionsOrSeconds = completedRepsOrSeconds,
+            skipped = true,
+        )
+
         val nextIndex = currentState.currentExerciseIndex + 1
         if (nextIndex >= currentState.exercises.size) {
             finishSession()
@@ -206,6 +302,16 @@ class GuidedSessionPlayerViewModel(
             return
         }
 
+        exerciseRecordsByIndex[currentState.currentExerciseIndex] = ExerciseCompletionRecord(
+            completedSets = activeExercise.sets,
+            completedRepetitionsOrSeconds = if (activeExercise.mode == ExerciseExecutionMode.TIMED_HOLD) {
+                activeExercise.holdSeconds
+            } else {
+                activeExercise.targetRepetitions
+            },
+            skipped = false,
+        )
+
         val nextIndex = currentState.currentExerciseIndex + 1
         if (nextIndex < currentState.exercises.size) {
             enterBreakForExercise(nextIndex)
@@ -305,15 +411,66 @@ class GuidedSessionPlayerViewModel(
     }
 
     private fun finishSession() {
+        if (hasFinishedSession) return
+        val routineId = loadedRoutineId ?: return
+        hasFinishedSession = true
+
+        val currentState = mutableState.value
         audioCueService.playCue(AudioCueKeys.SESSION_COMPLETE)
-        effectChannel.trySend(
-            GuidedSessionPlayerEffect.NavigateToPostSessionCheckIn(
-                routineName = mutableState.value.routineName,
-            ),
+
+        val completedAt = currentTimeMillisProvider().coerceAtLeast(sessionStartedAtEpochMilliseconds)
+        val totalDurationSeconds = ((completedAt - sessionStartedAtEpochMilliseconds) / 1_000L)
+            .toInt()
+            .coerceAtLeast(0)
+        val sessionLogId = "session-$routineId-$completedAt"
+
+        val exerciseLogs = currentState.exercises.mapIndexed { index, item ->
+            val record = exerciseRecordsByIndex[index] ?: ExerciseCompletionRecord(
+                completedSets = 0,
+                completedRepetitionsOrSeconds = 0,
+                skipped = true,
+            )
+            SessionExerciseLog(
+                id = "$sessionLogId-ex-$index",
+                sessionLogId = sessionLogId,
+                exerciseId = item.exerciseId,
+                completedSets = record.completedSets,
+                completedRepetitionsOrSeconds = record.completedRepetitionsOrSeconds,
+                skipped = record.skipped,
+            )
+        }
+
+        val sessionLog = SessionLog(
+            id = sessionLogId,
+            routineId = routineId,
+            startedAtEpochMilliseconds = sessionStartedAtEpochMilliseconds,
+            completedAtEpochMilliseconds = completedAt,
+            totalDurationSeconds = totalDurationSeconds,
+            completedExercises = exerciseLogs.count { !it.skipped },
+            totalExercises = currentState.exercises.size,
         )
+
+        viewModelScope.launch {
+            sessionLogRepository.recordSession(
+                sessionLog = sessionLog,
+                exerciseLogs = exerciseLogs,
+            )
+            effectChannel.trySend(
+                GuidedSessionPlayerEffect.NavigateToPostSessionCheckIn(
+                    sessionLogId = sessionLogId,
+                    routineName = currentState.routineName,
+                ),
+            )
+        }
     }
 
     private fun resetPhaseThrottle() {
         lastPhaseChangeMilliseconds = -GuidedSessionPlayerState.MINIMUM_PHASE_CHANGE_INTERVAL_MILLISECONDS
     }
+
+    private data class ExerciseCompletionRecord(
+        val completedSets: Int,
+        val completedRepetitionsOrSeconds: Int,
+        val skipped: Boolean,
+    )
 }

@@ -1,66 +1,245 @@
 package com.jhonnyb.kindrep.presentation.player
 
+import com.jhonnyb.kindrep.domain.model.BodyArea
+import com.jhonnyb.kindrep.domain.model.Exercise
+import com.jhonnyb.kindrep.domain.model.ExerciseExecutionMode
 import com.jhonnyb.kindrep.domain.model.ExercisePhase
 import com.jhonnyb.kindrep.domain.model.ExerciseSide
-import com.jhonnyb.kindrep.domain.model.GuidedExerciseItem
+import com.jhonnyb.kindrep.domain.model.Routine
+import com.jhonnyb.kindrep.domain.model.RoutineExercise
+import com.jhonnyb.kindrep.domain.model.RoutineExerciseDetail
+import com.jhonnyb.kindrep.domain.model.RoutineWithExercises
 import com.jhonnyb.kindrep.domain.service.AudioCueKeys
 import com.jhonnyb.kindrep.fakes.FakeAudioCueService
+import com.jhonnyb.kindrep.fakes.FakeRoutineRepository
+import com.jhonnyb.kindrep.fakes.FakeSessionLogRepository
 import com.jhonnyb.kindrep.ui.animation.ExerciseMediaKeys
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class GuidedSessionPlayerViewModelTest {
 
-    private val bilateralFirstExercise = GuidedExerciseItem(
-        identifier = "ex-1",
-        mediaKey = ExerciseMediaKeys.BIRD_DOG,
-        targetRepetitions = 2,
-        sets = 1,
-        repetitionPaceSeconds = 6.0f,
-        peakHoldRatio = 0.35f,
-        isBilateral = true,
+    @BeforeTest
+    fun setUp() {
+        Dispatchers.setMain(UnconfinedTestDispatcher())
+    }
+
+    @AfterTest
+    fun tearDown() {
+        Dispatchers.resetMain()
+    }
+
+    private fun bilateralFirstDetail(
+        targetRepetitions: Int = 2,
+        sets: Int = 1,
+        holdSeconds: Int = 2,
+        repetitionPaceSeconds: Float? = 6.0f,
+        practitionerNote: String? = "Keep pelvis level",
+    ): RoutineExerciseDetail = RoutineExerciseDetail(
+        routineExercise = RoutineExercise(
+            id = "re-1",
+            routineId = "routine-1",
+            exerciseId = "ex-bird-dog",
+            orderIndex = 0,
+            mode = ExerciseExecutionMode.REPETITIONS,
+            targetRepetitions = targetRepetitions,
+            holdSeconds = holdSeconds,
+            sets = sets,
+            repetitionPaceSeconds = repetitionPaceSeconds,
+            practitionerNote = practitionerNote,
+        ),
+        exercise = Exercise(
+            id = "ex-bird-dog",
+            name = "Bird Dog",
+            bodyArea = BodyArea.LOWER_BACK,
+            mediaKey = ExerciseMediaKeys.BIRD_DOG,
+            audioCueKey = "cue_bird_dog",
+            isBilateral = true,
+            defaultMode = ExerciseExecutionMode.REPETITIONS,
+            defaultRepetitions = 8,
+            defaultSets = 2,
+            defaultHoldSeconds = 2,
+            defaultRepetitionPaceSeconds = 6.0f,
+            cues = emptyList(),
+        ),
     )
 
-    private val unilateralSecondExercise = GuidedExerciseItem(
-        identifier = "ex-2",
-        mediaKey = ExerciseMediaKeys.GLUTE_BRIDGE,
-        targetRepetitions = 1,
-        sets = 1,
-        repetitionPaceSeconds = 6.0f,
-        peakHoldRatio = 0.40f,
-        isBilateral = false,
+    private fun unilateralSecondDetail(
+        id: String = "re-2",
+        exerciseId: String = "ex-glute-bridge",
+        targetRepetitions: Int = 1,
+        sets: Int = 1,
+        holdSeconds: Int = 2,
+        repetitionPaceSeconds: Float? = 6.0f,
+    ): RoutineExerciseDetail = RoutineExerciseDetail(
+        routineExercise = RoutineExercise(
+            id = id,
+            routineId = "routine-1",
+            exerciseId = exerciseId,
+            orderIndex = 1,
+            mode = ExerciseExecutionMode.REPETITIONS,
+            targetRepetitions = targetRepetitions,
+            holdSeconds = holdSeconds,
+            sets = sets,
+            repetitionPaceSeconds = repetitionPaceSeconds,
+        ),
+        exercise = Exercise(
+            id = exerciseId,
+            name = "Glute Bridge",
+            bodyArea = BodyArea.HIPS_GLUTES,
+            mediaKey = ExerciseMediaKeys.GLUTE_BRIDGE,
+            audioCueKey = "cue_glute_bridge",
+            isBilateral = false,
+            defaultMode = ExerciseExecutionMode.REPETITIONS,
+            defaultRepetitions = 10,
+            defaultSets = 2,
+            defaultHoldSeconds = 2,
+            defaultRepetitionPaceSeconds = 6.0f,
+            cues = emptyList(),
+        ),
+    )
+
+    private fun samplePersistedRoutine(
+        id: String = "routine-1",
+        name: String = "Lower Back Recovery",
+        breakDurationSeconds: Int = 8,
+        exercises: List<RoutineExerciseDetail> = listOf(bilateralFirstDetail(), unilateralSecondDetail()),
+    ): RoutineWithExercises = RoutineWithExercises(
+        routine = Routine(
+            id = id,
+            name = name,
+            dailyTargetCount = 2,
+            breakDurationSeconds = breakDurationSeconds,
+            createdAtEpochMilliseconds = 1_700_000_000_000L,
+        ),
+        exercises = exercises,
     )
 
     @Test
-    fun sessionStartsInUpNextBreakForFirstExerciseWithoutPauseOverlay() {
+    fun loadsPersistedRoutineWithSavedParametersAndStartsInUpNextBreak() {
+        val routine = samplePersistedRoutine(
+            name = "Morning Lumbar Plan",
+            breakDurationSeconds = 10,
+            exercises = listOf(
+                bilateralFirstDetail(
+                    targetRepetitions = 6,
+                    sets = 2,
+                    holdSeconds = 4,
+                    repetitionPaceSeconds = 7.0f,
+                    practitionerNote = "  Move slowly on left side  ",
+                ),
+            ),
+        )
         val viewModel = GuidedSessionPlayerViewModel(
+            routineRepository = FakeRoutineRepository(listOf(routine)),
+            sessionLogRepository = FakeSessionLogRepository(),
             audioCueService = FakeAudioCueService(),
-            exercises = listOf(bilateralFirstExercise, unilateralSecondExercise),
+            routineIdentifier = "routine-1",
         )
         val initialState = viewModel.state.value
 
+        assertFalse(initialState.isLoading)
+        assertNull(initialState.loadError)
+        assertEquals("Morning Lumbar Plan", initialState.routineName)
         assertEquals(GuidedPlayerMode.BREAK, initialState.mode)
         assertTrue(initialState.isUpNextBreak)
         assertFalse(initialState.isBetweenSetsRest)
         assertFalse(initialState.isControlsVisible)
         assertFalse(initialState.isPaused)
         assertEquals(0, initialState.currentExerciseIndex)
-        assertEquals(8, initialState.breakDurationSeconds)
-        assertEquals(8, initialState.remainingBreakSeconds)
+        assertEquals(10, initialState.breakDurationSeconds)
+        assertEquals(10, initialState.remainingBreakSeconds)
+        assertEquals(1, initialState.exercises.size)
+        val loadedExercise = initialState.currentExercise
+        assertEquals("ex-bird-dog", loadedExercise.exerciseId)
+        assertEquals(6, loadedExercise.targetRepetitions)
+        assertEquals(2, loadedExercise.sets)
+        assertEquals(4, loadedExercise.holdSeconds)
+        assertEquals(7.0f, loadedExercise.repetitionPaceSeconds)
+        assertEquals("Move slowly on left side", loadedExercise.practitionerNote)
     }
 
     @Test
-    fun bilateralExerciseCompletesLeftIntoThreeSecondSwitchSidesThenAdvancesToBreakAndCheckIn() = runTest {
-        val fakeAudio = FakeAudioCueService()
+    fun missingRoutineSurfacesNotFoundErrorIgnoresPlaybackAndAllowsExit() = runTest {
+        val fakeSessionLogRepository = FakeSessionLogRepository()
         val viewModel = GuidedSessionPlayerViewModel(
-            audioCueService = fakeAudio,
-            routineName = "Lower Back Recovery",
-            exercises = listOf(bilateralFirstExercise, unilateralSecondExercise),
+            routineRepository = FakeRoutineRepository(emptyList()),
+            sessionLogRepository = fakeSessionLogRepository,
+            audioCueService = FakeAudioCueService(),
+            routineIdentifier = "missing-routine",
+        )
+
+        val state = viewModel.state.value
+        assertFalse(state.isLoading)
+        assertEquals(GuidedSessionLoadError.ROUTINE_NOT_FOUND, state.loadError)
+        assertTrue(state.exercises.isEmpty())
+
+        // Playback intents are safely ignored in error state
+        viewModel.onIntent(GuidedSessionPlayerIntent.SkipBreak)
+        viewModel.onIntent(GuidedSessionPlayerIntent.NextExercise)
+        viewModel.onIntent(GuidedSessionPlayerIntent.CompleteRepetitionCycle)
+        assertEquals(GuidedSessionLoadError.ROUTINE_NOT_FOUND, viewModel.state.value.loadError)
+        assertTrue(fakeSessionLogRepository.recordedSessions.isEmpty())
+
+        // ExitSession navigates back cleanly
+        viewModel.onIntent(GuidedSessionPlayerIntent.ExitSession)
+        assertEquals(GuidedSessionPlayerEffect.NavigateBack, viewModel.effects.first())
+    }
+
+    @Test
+    fun emptyPersistedRoutineSurfacesRoutineEmptyErrorAndAllowsExit() = runTest {
+        val emptyRoutine = samplePersistedRoutine(
+            name = "Empty Rehab Plan",
+            exercises = emptyList(),
+        )
+        val fakeSessionLogRepository = FakeSessionLogRepository()
+        val viewModel = GuidedSessionPlayerViewModel(
+            routineRepository = FakeRoutineRepository(listOf(emptyRoutine)),
+            sessionLogRepository = fakeSessionLogRepository,
+            audioCueService = FakeAudioCueService(),
+            routineIdentifier = "routine-1",
+        )
+
+        val state = viewModel.state.value
+        assertFalse(state.isLoading)
+        assertEquals(GuidedSessionLoadError.ROUTINE_EMPTY, state.loadError)
+        assertEquals("Empty Rehab Plan", state.routineName)
+        assertTrue(state.exercises.isEmpty())
+        assertTrue(fakeSessionLogRepository.recordedSessions.isEmpty())
+
+        viewModel.onIntent(GuidedSessionPlayerIntent.ExitSession)
+        assertEquals(GuidedSessionPlayerEffect.NavigateBack, viewModel.effects.first())
+    }
+
+    @Test
+    fun bilateralExerciseCompletesAndPersistsSessionLogWithRealSessionLogId() = runTest {
+        var nowMillis = 1_700_000_000_000L
+        val fakeAudio = FakeAudioCueService()
+        val fakeSessionLogRepository = FakeSessionLogRepository()
+        val routine = samplePersistedRoutine(
+            name = "Lower Back Recovery",
             breakDurationSeconds = 5,
+            exercises = listOf(bilateralFirstDetail(), unilateralSecondDetail()),
+        )
+        val viewModel = GuidedSessionPlayerViewModel(
+            routineRepository = FakeRoutineRepository(listOf(routine)),
+            sessionLogRepository = fakeSessionLogRepository,
+            audioCueService = fakeAudio,
+            routineIdentifier = "routine-1",
+            currentTimeMillisProvider = { nowMillis },
         )
 
         // Starts in Up Next break for Exercise 1 -> enter Active
@@ -93,27 +272,88 @@ class GuidedSessionPlayerViewModelTest {
         assertEquals(5, viewModel.state.value.remainingBreakSeconds)
         assertEquals(ExerciseSide.LEFT, viewModel.state.value.currentSide)
 
-        // Skip Break -> complete last exercise -> emits PostSessionCheckIn
+        // Advance clock by 95 seconds and finish last exercise -> persists SessionLog & emits real sessionLogId
+        nowMillis += 95_000L
         viewModel.onIntent(GuidedSessionPlayerIntent.SkipBreak)
-        assertEquals(GuidedPlayerMode.ACTIVE, viewModel.state.value.mode)
-
         viewModel.onIntent(GuidedSessionPlayerIntent.CompleteRepetitionCycle)
+
+        val expectedSessionId = "session-routine-1-$nowMillis"
         val effect = viewModel.effects.first()
         assertEquals(
-            GuidedSessionPlayerEffect.NavigateToPostSessionCheckIn("Lower Back Recovery"),
+            GuidedSessionPlayerEffect.NavigateToPostSessionCheckIn(
+                sessionLogId = expectedSessionId,
+                routineName = "Lower Back Recovery",
+            ),
             effect,
         )
         assertEquals(
             listOf(AudioCueKeys.SWITCH_SIDES, AudioCueKeys.BREAK_START, AudioCueKeys.SESSION_COMPLETE),
             fakeAudio.playedCueKeys,
         )
+
+        assertEquals(1, fakeSessionLogRepository.recordedSessions.size)
+        val savedSession = fakeSessionLogRepository.recordedSessions.single()
+        assertEquals(expectedSessionId, savedSession.id)
+        assertEquals("routine-1", savedSession.routineId)
+        assertEquals(95, savedSession.totalDurationSeconds)
+        assertEquals(2, savedSession.completedExercises)
+        assertEquals(2, savedSession.totalExercises)
+
+        val savedExercises = fakeSessionLogRepository.exerciseLogsForSession(expectedSessionId)
+        assertEquals(2, savedExercises.size)
+        assertEquals("ex-bird-dog", savedExercises[0].exerciseId)
+        assertEquals(1, savedExercises[0].completedSets)
+        assertEquals(2, savedExercises[0].completedRepetitionsOrSeconds)
+        assertFalse(savedExercises[0].skipped)
+        assertEquals("ex-glute-bridge", savedExercises[1].exerciseId)
+        assertEquals(1, savedExercises[1].completedSets)
+        assertEquals(1, savedExercises[1].completedRepetitionsOrSeconds)
+        assertFalse(savedExercises[1].skipped)
+    }
+
+    @Test
+    fun skippingFirstExerciseRecordsSkippedEntryWhileCompletingSecondRecordsCompleted() = runTest {
+        var nowMillis = 1_700_000_000_000L
+        val fakeSessionLogRepository = FakeSessionLogRepository()
+        val routine = samplePersistedRoutine(
+            breakDurationSeconds = 5,
+            exercises = listOf(bilateralFirstDetail(), unilateralSecondDetail()),
+        )
+        val viewModel = GuidedSessionPlayerViewModel(
+            routineRepository = FakeRoutineRepository(listOf(routine)),
+            sessionLogRepository = fakeSessionLogRepository,
+            audioCueService = FakeAudioCueService(),
+            routineIdentifier = "routine-1",
+            currentTimeMillisProvider = { nowMillis },
+        )
+
+        // Skip Exercise 1 directly via NextExercise
+        viewModel.onIntent(GuidedSessionPlayerIntent.NextExercise)
+        assertEquals(1, viewModel.state.value.currentExerciseIndex)
+
+        // Complete Exercise 2 naturally
+        nowMillis += 30_000L
+        viewModel.onIntent(GuidedSessionPlayerIntent.SkipBreak)
+        viewModel.onIntent(GuidedSessionPlayerIntent.CompleteRepetitionCycle)
+
+        val savedSession = fakeSessionLogRepository.recordedSessions.single()
+        assertEquals(1, savedSession.completedExercises)
+        assertEquals(2, savedSession.totalExercises)
+
+        val exerciseLogs = fakeSessionLogRepository.exerciseLogsForSession(savedSession.id)
+        assertEquals(2, exerciseLogs.size)
+        assertTrue(exerciseLogs[0].skipped)
+        assertFalse(exerciseLogs[1].skipped)
     }
 
     @Test
     fun openingInfoSheetAutoPausesAndDismissingRestoresPreviousPlaybackState() {
+        val routine = samplePersistedRoutine(exercises = listOf(bilateralFirstDetail()))
         val viewModel = GuidedSessionPlayerViewModel(
+            routineRepository = FakeRoutineRepository(listOf(routine)),
+            sessionLogRepository = FakeSessionLogRepository(),
             audioCueService = FakeAudioCueService(),
-            exercises = listOf(bilateralFirstExercise),
+            routineIdentifier = "routine-1",
         )
 
         assertFalse(viewModel.state.value.isPaused)
@@ -135,9 +375,12 @@ class GuidedSessionPlayerViewModelTest {
 
     @Test
     fun phaseChangesRespectMinimumOneSecondCalmInterval() {
+        val routine = samplePersistedRoutine(exercises = listOf(bilateralFirstDetail()))
         val viewModel = GuidedSessionPlayerViewModel(
+            routineRepository = FakeRoutineRepository(listOf(routine)),
+            sessionLogRepository = FakeSessionLogRepository(),
             audioCueService = FakeAudioCueService(),
-            exercises = listOf(bilateralFirstExercise),
+            routineIdentifier = "routine-1",
         )
         viewModel.onIntent(GuidedSessionPlayerIntent.SkipBreak)
 
@@ -174,10 +417,12 @@ class GuidedSessionPlayerViewModelTest {
 
     @Test
     fun addBreakTimeExtendsRemainingAndTotalBreakDuration() {
+        val routine = samplePersistedRoutine(breakDurationSeconds = 5)
         val viewModel = GuidedSessionPlayerViewModel(
+            routineRepository = FakeRoutineRepository(listOf(routine)),
+            sessionLogRepository = FakeSessionLogRepository(),
             audioCueService = FakeAudioCueService(),
-            exercises = listOf(bilateralFirstExercise, unilateralSecondExercise),
-            breakDurationSeconds = 5,
+            routineIdentifier = "routine-1",
         )
 
         viewModel.onIntent(GuidedSessionPlayerIntent.NextExercise)
@@ -191,9 +436,12 @@ class GuidedSessionPlayerViewModelTest {
 
     @Test
     fun previousExerciseAtFirstIndexStaysSafelyClamped() {
+        val routine = samplePersistedRoutine()
         val viewModel = GuidedSessionPlayerViewModel(
+            routineRepository = FakeRoutineRepository(listOf(routine)),
+            sessionLogRepository = FakeSessionLogRepository(),
             audioCueService = FakeAudioCueService(),
-            exercises = listOf(bilateralFirstExercise, unilateralSecondExercise),
+            routineIdentifier = "routine-1",
         )
 
         viewModel.onIntent(GuidedSessionPlayerIntent.PreviousExercise)
@@ -203,17 +451,20 @@ class GuidedSessionPlayerViewModelTest {
 
     @Test
     fun sessionAndExerciseDurationsAccountForBilateralSwitchSidesAndDefaultEightSecondBreaks() {
+        val routine = samplePersistedRoutine(breakDurationSeconds = 8)
         val viewModel = GuidedSessionPlayerViewModel(
+            routineRepository = FakeRoutineRepository(listOf(routine)),
+            sessionLogRepository = FakeSessionLogRepository(),
             audioCueService = FakeAudioCueService(),
-            exercises = listOf(bilateralFirstExercise, unilateralSecondExercise),
+            routineIdentifier = "routine-1",
         )
         val initialState = viewModel.state.value
 
         // Default break is 8s; session starts in Up Next for Exercise 1
         assertEquals(8, initialState.breakDurationSeconds)
-        // bilateralFirstExercise: 2*6s * 2 sides + 3s switch = 27s; unilateralSecond: 1*6s = 6s; 2 Up Next breaks = 16s -> 49s
-        assertEquals(27, bilateralFirstExercise.totalDurationSeconds(8))
-        assertEquals(6, unilateralSecondExercise.totalDurationSeconds(8))
+        // bilateralFirst: 2*6s * 2 sides + 3s switch = 27s; unilateralSecond: 1*6s = 6s; 2 Up Next breaks = 16s -> 49s
+        assertEquals(27, initialState.exercises[0].totalDurationSeconds(8))
+        assertEquals(6, initialState.exercises[1].totalDurationSeconds(8))
         assertEquals(49, initialState.totalSessionDurationSeconds)
         assertEquals(49, initialState.remainingSessionSeconds(currentCycleProgress = 0f))
         assertEquals(0f, initialState.currentExerciseProgressFraction(currentCycleProgress = 0f), 0.001f)
@@ -231,20 +482,26 @@ class GuidedSessionPlayerViewModelTest {
 
     @Test
     fun multiSetExerciseEntersBetweenSetsBreakBeforeAdvancingToNextExercise() {
-        val multiSetExercise = unilateralSecondExercise.copy(
-            identifier = "ex-multi-set",
+        val multiSetDetail = unilateralSecondDetail(
+            id = "re-multi-set",
+            exerciseId = "ex-multi-set",
             targetRepetitions = 2,
             sets = 2,
             repetitionPaceSeconds = 5.0f,
         )
-        val viewModel = GuidedSessionPlayerViewModel(
-            audioCueService = FakeAudioCueService(),
-            exercises = listOf(multiSetExercise, unilateralSecondExercise),
+        val routine = samplePersistedRoutine(
             breakDurationSeconds = 8,
+            exercises = listOf(multiSetDetail, unilateralSecondDetail()),
+        )
+        val viewModel = GuidedSessionPlayerViewModel(
+            routineRepository = FakeRoutineRepository(listOf(routine)),
+            sessionLogRepository = FakeSessionLogRepository(),
+            audioCueService = FakeAudioCueService(),
+            routineIdentifier = "routine-1",
         )
 
         // multiSetExercise: 2 sets * 10s + 8s between-set break = 28s; second exercise = 6s; 2 Up Next breaks = 16s -> 50s
-        assertEquals(28, multiSetExercise.totalDurationSeconds(8))
+        assertEquals(28, viewModel.state.value.exercises[0].totalDurationSeconds(8))
         assertEquals(50, viewModel.state.value.totalSessionDurationSeconds)
 
         // Enter Active for Set 1

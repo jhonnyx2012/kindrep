@@ -77,9 +77,15 @@
     <string name="player_info_paused_badge">Timer Auto-Paused</string>
     <string name="player_info_movement_label">MOVEMENT</string>
     <string name="player_info_breathing_label">BREATHING</string>
+    <string name="player_info_practitioner_note_label">PRACTITIONER NOTE</string>
     <string name="player_info_safety_label">SAFETY · LISTEN TO YOUR BODY</string>
     <string name="player_info_safety_body">Follow your practitioner's prescribed range and stop if you feel sharp or worsening pain.</string>
     <string name="player_info_resume_action">Resume Exercise</string>
+    <string name="player_error_not_found_title">Routine Unavailable</string>
+    <string name="player_error_not_found_body">We couldn’t load this routine. Go back to pick another routine or create a new one.</string>
+    <string name="player_error_empty_title">No Exercises in Routine</string>
+    <string name="player_error_empty_body">Add at least one exercise to this routine before starting a guided session.</string>
+    <string name="player_error_go_back_action">Go Back</string>
 
     <!-- Exercise Catalog Copy -->
     <string name="exercise_cat_cow_title">Cat-Cow</string>

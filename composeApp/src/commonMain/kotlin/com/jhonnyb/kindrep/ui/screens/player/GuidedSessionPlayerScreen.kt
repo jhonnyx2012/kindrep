@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -63,8 +64,14 @@ import com.jhonnyb.kindrep.generated.resources.player_break_meta_format
 import com.jhonnyb.kindrep.generated.resources.player_break_meta_single_set_format
 import com.jhonnyb.kindrep.generated.resources.player_break_seconds_format
 import com.jhonnyb.kindrep.generated.resources.player_break_skip_action
+import com.jhonnyb.kindrep.generated.resources.player_error_empty_body
+import com.jhonnyb.kindrep.generated.resources.player_error_empty_title
+import com.jhonnyb.kindrep.generated.resources.player_error_go_back_action
+import com.jhonnyb.kindrep.generated.resources.player_error_not_found_body
+import com.jhonnyb.kindrep.generated.resources.player_error_not_found_title
 import com.jhonnyb.kindrep.generated.resources.player_up_next_badge
 import com.jhonnyb.kindrep.presentation.player.GuidedPlayerMode
+import com.jhonnyb.kindrep.presentation.player.GuidedSessionLoadError
 import com.jhonnyb.kindrep.presentation.player.GuidedSessionPlayerIntent
 import com.jhonnyb.kindrep.presentation.player.GuidedSessionPlayerState
 import com.jhonnyb.kindrep.ui.animation.ExerciseChoreographyCatalog
@@ -94,6 +101,24 @@ fun GuidedSessionPlayerScreen(
     modifier: Modifier = Modifier,
 ) {
     val palette = LocalKindrepPalette.current
+    if (state.isLoading) {
+        Box(
+            modifier = modifier
+                .fillMaxSize()
+                .background(palette.canvas)
+                .safeDrawingPadding(),
+        )
+        return
+    }
+    if (state.loadError != null || state.exercises.isEmpty()) {
+        SessionLoadErrorView(
+            loadError = state.loadError ?: GuidedSessionLoadError.ROUTINE_NOT_FOUND,
+            onGoBack = { onIntent(GuidedSessionPlayerIntent.ExitSession) },
+            modifier = modifier,
+        )
+        return
+    }
+
     val cycleProgressState = remember { mutableFloatStateOf(0f) }
     val activeExercise = state.currentExercise
     val activeSpec = remember(activeExercise.mediaKey) {
@@ -542,6 +567,70 @@ private fun BreakCountdownRing(
                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                 color = palette.textMuted,
             )
+        }
+    }
+}
+
+@Composable
+private fun SessionLoadErrorView(
+    loadError: GuidedSessionLoadError,
+    onGoBack: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val palette = LocalKindrepPalette.current
+    val titleResource = when (loadError) {
+        GuidedSessionLoadError.ROUTINE_NOT_FOUND -> Res.string.player_error_not_found_title
+        GuidedSessionLoadError.ROUTINE_EMPTY -> Res.string.player_error_empty_title
+    }
+    val bodyResource = when (loadError) {
+        GuidedSessionLoadError.ROUTINE_NOT_FOUND -> Res.string.player_error_not_found_body
+        GuidedSessionLoadError.ROUTINE_EMPTY -> Res.string.player_error_empty_body
+    }
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(palette.canvas)
+            .safeDrawingPadding()
+            .padding(24.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            modifier = Modifier
+                .widthIn(max = 460.dp)
+                .clip(RoundedCornerShape(18.dp))
+                .background(palette.surface)
+                .border(1.dp, palette.border, RoundedCornerShape(18.dp))
+                .verticalScroll(rememberScrollState())
+                .padding(24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(
+                text = stringResource(titleResource),
+                style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
+                color = palette.textPrimary,
+            )
+            Text(
+                text = stringResource(bodyResource),
+                style = MaterialTheme.typography.bodyMedium,
+                color = palette.textMuted,
+            )
+            Button(
+                onClick = onGoBack,
+                shape = RoundedCornerShape(14.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = palette.primary,
+                    contentColor = palette.onPrimary,
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(56.dp),
+            ) {
+                Text(
+                    text = stringResource(Res.string.player_error_go_back_action),
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                )
+            }
         }
     }
 }

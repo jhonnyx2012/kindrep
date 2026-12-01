@@ -60,8 +60,58 @@ data class RoutineExerciseDetail(
         return singleSetDurationSeconds * safeSets + (safeSets - 1) * safeBreakSeconds
     }
 
+    fun toGuidedExerciseItem(): GuidedExerciseItem {
+        val safeHoldSeconds = routineExercise.holdSeconds.coerceAtLeast(0)
+        val normalizedNote = routineExercise.practitionerNote?.trim()?.takeIf { it.isNotEmpty() }
+        return when (routineExercise.mode) {
+            ExerciseExecutionMode.TIMED_HOLD -> {
+                val holdDurationSeconds = safeHoldSeconds.coerceAtLeast(1)
+                GuidedExerciseItem(
+                    identifier = routineExercise.id,
+                    exerciseId = exercise.id,
+                    mediaKey = exercise.mediaKey,
+                    targetRepetitions = 1,
+                    sets = routineExercise.sets.coerceAtLeast(1),
+                    repetitionPaceSeconds = holdDurationSeconds.toFloat(),
+                    peakHoldRatio = TIMED_HOLD_PEAK_HOLD_RATIO,
+                    isBilateral = exercise.isBilateral,
+                    mode = ExerciseExecutionMode.TIMED_HOLD,
+                    holdSeconds = holdDurationSeconds,
+                    practitionerNote = normalizedNote,
+                )
+            }
+
+            ExerciseExecutionMode.REPETITIONS -> {
+                val paceSeconds = effectiveRepetitionPaceSeconds
+                val peakHoldRatio = if (safeHoldSeconds > 0) {
+                    (safeHoldSeconds / (paceSeconds * HOLD_SPAN_MULTIPLIER))
+                        .coerceIn(MINIMUM_PEAK_HOLD_RATIO, MAXIMUM_PEAK_HOLD_RATIO)
+                } else {
+                    MINIMUM_PEAK_HOLD_RATIO
+                }
+                GuidedExerciseItem(
+                    identifier = routineExercise.id,
+                    exerciseId = exercise.id,
+                    mediaKey = exercise.mediaKey,
+                    targetRepetitions = routineExercise.targetRepetitions.coerceAtLeast(1),
+                    sets = routineExercise.sets.coerceAtLeast(1),
+                    repetitionPaceSeconds = paceSeconds,
+                    peakHoldRatio = peakHoldRatio,
+                    isBilateral = exercise.isBilateral,
+                    mode = ExerciseExecutionMode.REPETITIONS,
+                    holdSeconds = safeHoldSeconds,
+                    practitionerNote = normalizedNote,
+                )
+            }
+        }
+    }
+
     companion object {
         private const val MINIMUM_MOVEMENT_SECONDS: Float = 1.0f
+        private const val HOLD_SPAN_MULTIPLIER: Float = 0.90f
+        private const val MINIMUM_PEAK_HOLD_RATIO: Float = 0.15f
+        private const val MAXIMUM_PEAK_HOLD_RATIO: Float = 0.95f
+        private const val TIMED_HOLD_PEAK_HOLD_RATIO: Float = 0.95f
     }
 }
 

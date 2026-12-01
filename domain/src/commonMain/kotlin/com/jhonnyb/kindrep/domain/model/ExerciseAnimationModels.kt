@@ -128,6 +128,10 @@ data class GuidedExerciseItem(
     val repetitionPaceSeconds: Float,
     val peakHoldRatio: Float,
     val isBilateral: Boolean,
+    val exerciseId: String = identifier,
+    val mode: ExerciseExecutionMode = ExerciseExecutionMode.REPETITIONS,
+    val holdSeconds: Int = 0,
+    val practitionerNote: String? = null,
 ) {
     val singleSideDurationSeconds: Int
         get() = kotlin.math.ceil(targetRepetitions * repetitionPaceSeconds).toInt().coerceAtLeast(1)

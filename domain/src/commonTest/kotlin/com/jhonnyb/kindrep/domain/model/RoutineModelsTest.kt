@@ -148,6 +148,109 @@ class RoutineModelsTest {
         assertEquals(2, routineWithExercises.hiddenPreviewExerciseCount())
     }
 
+    @Test
+    fun repetitionsRoutineExerciseMapsToGuidedItemWithEffectivePacePeakHoldAndTrimmedNote() {
+        val exercise = sampleExercise(
+            id = "ex-bird-dog",
+            name = "Bird Dog",
+            isBilateral = true,
+            defaultHoldSeconds = 3,
+            defaultRepetitionPaceSeconds = 6.0f,
+        )
+        val detail = RoutineExerciseDetail(
+            routineExercise = RoutineExercise(
+                id = "re-bird-dog-1",
+                routineId = "routine-1",
+                exerciseId = exercise.id,
+                orderIndex = 0,
+                mode = ExerciseExecutionMode.REPETITIONS,
+                targetRepetitions = 8,
+                holdSeconds = 5,
+                sets = 3,
+                repetitionPaceSeconds = 8.0f,
+                practitionerNote = "  Keep ribs steady, stop if pinching  ",
+            ),
+            exercise = exercise,
+        )
+
+        val guidedItem = detail.toGuidedExerciseItem()
+
+        assertEquals("re-bird-dog-1", guidedItem.identifier)
+        assertEquals("ex-bird-dog", guidedItem.exerciseId)
+        assertEquals("cat_cow", guidedItem.mediaKey)
+        assertEquals(ExerciseExecutionMode.REPETITIONS, guidedItem.mode)
+        assertEquals(8, guidedItem.targetRepetitions)
+        assertEquals(3, guidedItem.sets)
+        assertEquals(5, guidedItem.holdSeconds)
+        assertEquals(8.0f, guidedItem.repetitionPaceSeconds)
+        assertEquals(5f / (8.0f * 0.90f), guidedItem.peakHoldRatio, 0.001f)
+        assertEquals(true, guidedItem.isBilateral)
+        assertEquals("Keep ribs steady, stop if pinching", guidedItem.practitionerNote)
+    }
+
+    @Test
+    fun repetitionsExerciseWithZeroHoldUsesMinimumTurnaroundRatioAndNormalizesBlankNoteToNull() {
+        val exercise = sampleExercise(
+            id = "ex-heel-slides",
+            name = "Heel Slides",
+            defaultHoldSeconds = 0,
+            defaultRepetitionPaceSeconds = 4.0f,
+        )
+        val detail = RoutineExerciseDetail(
+            routineExercise = RoutineExercise(
+                id = "re-heel-slides-1",
+                routineId = "routine-1",
+                exerciseId = exercise.id,
+                orderIndex = 0,
+                mode = ExerciseExecutionMode.REPETITIONS,
+                targetRepetitions = 10,
+                holdSeconds = 0,
+                sets = 2,
+                practitionerNote = "   ",
+            ),
+            exercise = exercise,
+        )
+
+        val guidedItem = detail.toGuidedExerciseItem()
+
+        assertEquals(0.15f, guidedItem.peakHoldRatio, 0.001f)
+        assertEquals(null, guidedItem.practitionerNote)
+    }
+
+    @Test
+    fun timedHoldExerciseMapsToSingleContinuousCycleMatchingHoldDuration() {
+        val exercise = sampleExercise(
+            id = "ex-childs-pose",
+            name = "Child's Pose",
+            defaultMode = ExerciseExecutionMode.TIMED_HOLD,
+            defaultHoldSeconds = 30,
+            defaultRepetitionPaceSeconds = 34.0f,
+        )
+        val detail = RoutineExerciseDetail(
+            routineExercise = RoutineExercise(
+                id = "re-childs-pose-1",
+                routineId = "routine-1",
+                exerciseId = exercise.id,
+                orderIndex = 0,
+                mode = ExerciseExecutionMode.TIMED_HOLD,
+                targetRepetitions = 5,
+                holdSeconds = 45,
+                sets = 2,
+            ),
+            exercise = exercise,
+        )
+
+        val guidedItem = detail.toGuidedExerciseItem()
+
+        assertEquals(ExerciseExecutionMode.TIMED_HOLD, guidedItem.mode)
+        assertEquals(1, guidedItem.targetRepetitions)
+        assertEquals(2, guidedItem.sets)
+        assertEquals(45, guidedItem.holdSeconds)
+        assertEquals(45.0f, guidedItem.repetitionPaceSeconds)
+        assertEquals(0.95f, guidedItem.peakHoldRatio, 0.001f)
+        assertEquals(45, guidedItem.singleSideDurationSeconds)
+    }
+
     private fun sampleRoutine(breakDurationSeconds: Int = 5): Routine = Routine(
         id = "routine-1",
         name = "Lower Back Recovery",

@@ -39,7 +39,6 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 
-private const val PREVIEW_SESSION_IDENTIFIER = "preview-session"
 const val SELECTED_EXERCISE_IDS_RESULT_KEY: String = "selected_exercise_ids_result"
 
 @Composable
@@ -222,10 +221,13 @@ fun KindrepNavigationHost(
             )
         }
 
-        composable<KindrepDestination.GuidedSessionPlayer> {
+        composable<KindrepDestination.GuidedSessionPlayer> { backStackEntry ->
+            val destination = backStackEntry.toRoute<KindrepDestination.GuidedSessionPlayer>()
             PreferLandscapeOrientationEffect()
             KeepScreenAwakeEffect(enabled = true)
-            val playerViewModel: GuidedSessionPlayerViewModel = koinViewModel()
+            val playerViewModel: GuidedSessionPlayerViewModel = koinViewModel(
+                parameters = { parametersOf(destination.routineIdentifier) },
+            )
             val playerState by playerViewModel.state.collectAsStateWithLifecycle()
 
             LaunchedEffect(playerViewModel) {
@@ -234,7 +236,7 @@ fun KindrepNavigationHost(
                         is GuidedSessionPlayerEffect.NavigateToPostSessionCheckIn -> {
                             navigationController.navigate(
                                 KindrepDestination.PostSessionCheckIn(
-                                    sessionIdentifier = PREVIEW_SESSION_IDENTIFIER,
+                                    sessionIdentifier = effect.sessionLogId,
                                     routineName = effect.routineName,
                                 ),
                             ) {

@@ -43,6 +43,7 @@ import com.jhonnyb.kindrep.generated.resources.player_exit_action
 import com.jhonnyb.kindrep.generated.resources.player_info_breathing_label
 import com.jhonnyb.kindrep.generated.resources.player_info_movement_label
 import com.jhonnyb.kindrep.generated.resources.player_info_paused_badge
+import com.jhonnyb.kindrep.generated.resources.player_info_practitioner_note_label
 import com.jhonnyb.kindrep.generated.resources.player_info_resume_action
 import com.jhonnyb.kindrep.generated.resources.player_info_safety_body
 import com.jhonnyb.kindrep.generated.resources.player_info_safety_label
@@ -231,6 +232,15 @@ fun ExerciseInfoSheetOverlay(
                 accentColor = palette.primary,
                 containerColor = palette.surface,
             )
+            val practitionerNote = state.currentExercise.practitionerNote?.takeIf { it.isNotBlank() }
+            if (practitionerNote != null) {
+                InfoInstructionCard(
+                    heading = stringResource(Res.string.player_info_practitioner_note_label),
+                    body = practitionerNote,
+                    accentColor = palette.primary,
+                    containerColor = palette.primarySoft,
+                )
+            }
             InfoInstructionCard(
                 heading = stringResource(Res.string.player_info_safety_label),
                 body = stringResource(Res.string.player_info_safety_body),
@@ -291,11 +301,19 @@ private fun InfoInstructionCard(
 @Preview(widthDp = 874, heightDp = 402)
 @Composable
 private fun ExerciseInfoSheetOverlayPreview() {
+    val sampleExercises = ExerciseChoreographyCatalog.sampleLowerBackSessionExercises()
+        .mapIndexed { index, item ->
+            if (index == 1) {
+                item.copy(practitionerNote = "Keep hips level and stop before any lower-back pinch.")
+            } else {
+                item
+            }
+        }
     KindrepTheme {
         ExerciseInfoSheetOverlay(
             state = GuidedSessionPlayerState(
                 routineName = RoutineOverview.sampleLowerBackRecovery().name,
-                exercises = ExerciseChoreographyCatalog.sampleLowerBackSessionExercises(),
+                exercises = sampleExercises,
                 currentExerciseIndex = 1,
             ),
             exerciseCopy = ExerciseCopyCatalog.resolve(ExerciseMediaKeys.BIRD_DOG),

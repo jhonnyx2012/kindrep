@@ -13,6 +13,13 @@ class FakeSessionLogRepository(
 ) : SessionLogRepository {
 
     private val sessionsFlow = MutableStateFlow(initialSessions)
+    private val exerciseLogsBySessionId: MutableMap<String, List<SessionExerciseLog>> = mutableMapOf()
+
+    val recordedSessions: List<SessionLog>
+        get() = sessionsFlow.value
+
+    fun exerciseLogsForSession(sessionLogId: String): List<SessionExerciseLog> =
+        exerciseLogsBySessionId[sessionLogId].orEmpty()
 
     fun setSessions(sessions: List<SessionLog>) {
         sessionsFlow.value = sessions
@@ -42,6 +49,7 @@ class FakeSessionLogRepository(
         exerciseLogs: List<SessionExerciseLog>,
     ) {
         sessionsFlow.value = sessionsFlow.value + sessionLog
+        exerciseLogsBySessionId[sessionLog.id] = exerciseLogs
     }
 
     override suspend fun updateCheckIn(

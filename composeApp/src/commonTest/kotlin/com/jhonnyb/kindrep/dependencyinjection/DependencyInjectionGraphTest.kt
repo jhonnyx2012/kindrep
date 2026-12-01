@@ -77,6 +77,10 @@ class DependencyInjectionGraphTest {
                 parametersOf(listOf("ex-cat-cow"))
             },
         )
-        assertNotNull(koin.get<GuidedSessionPlayerViewModel>())
+        assertNotNull(
+            koin.get<GuidedSessionPlayerViewModel> {
+                parametersOf("routine-1")
+            },
+        )
     }
 }

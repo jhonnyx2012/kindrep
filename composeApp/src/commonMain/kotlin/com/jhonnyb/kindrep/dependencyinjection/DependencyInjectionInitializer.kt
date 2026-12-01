@@ -38,7 +38,14 @@ val applicationModule = module {
             initialSelectedExerciseIds = parameters.getOrNull<List<String>>().orEmpty(),
         )
     }
-    viewModel { GuidedSessionPlayerViewModel(audioCueService = get()) }
+    viewModel { parameters ->
+        GuidedSessionPlayerViewModel(
+            routineRepository = get(),
+            sessionLogRepository = get(),
+            audioCueService = get(),
+            routineIdentifier = parameters.getOrNull<String>(),
+        )
+    }
 }
 
 private var activeKoinApplication: KoinApplication? = null
