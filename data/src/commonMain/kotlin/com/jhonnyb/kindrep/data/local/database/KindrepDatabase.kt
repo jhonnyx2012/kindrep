@@ -21,7 +21,7 @@ import com.jhonnyb.kindrep.data.local.entity.SessionLogEntity
         SessionLogEntity::class,
         SessionExerciseLogEntity::class,
     ],
-    version = 1,
+    version = 2,
     exportSchema = true,
 )
 @ConstructedBy(KindrepDatabaseConstructor::class)

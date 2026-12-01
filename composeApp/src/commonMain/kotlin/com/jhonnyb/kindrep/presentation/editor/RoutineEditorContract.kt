@@ -1,0 +1,97 @@
+package com.jhonnyb.kindrep.presentation.editor
+
+import androidx.compose.runtime.Immutable
+import com.jhonnyb.kindrep.domain.model.BodyArea
+import com.jhonnyb.kindrep.domain.model.ExerciseExecutionMode
+
+@Immutable
+data class EditableRoutineExerciseUiModel(
+    val id: String,
+    val exerciseId: String,
+    val name: String,
+    val bodyArea: BodyArea,
+    val isBilateral: Boolean,
+    val mode: ExerciseExecutionMode,
+    val targetRepetitions: Int,
+    val sets: Int,
+    val holdSeconds: Int,
+    val repetitionPaceSeconds: Int,
+    val practitionerNote: String = "",
+)
+
+@Immutable
+data class ExerciseEditDraft(
+    val itemId: String,
+    val exerciseId: String,
+    val name: String,
+    val bodyArea: BodyArea,
+    val isBilateral: Boolean,
+    val mode: ExerciseExecutionMode,
+    val targetRepetitions: Int,
+    val sets: Int,
+    val holdSeconds: Int,
+    val repetitionPaceSeconds: Int,
+    val practitionerNote: String,
+)
+
+@Immutable
+data class RoutineEditorState(
+    val isLoading: Boolean = true,
+    val isNewRoutine: Boolean = true,
+    val routineName: String = "",
+    val dailyTargetCount: Int = DEFAULT_DAILY_TARGET_COUNT,
+    val breakDurationSeconds: Int = DEFAULT_BREAK_DURATION_SECONDS,
+    val exercises: List<EditableRoutineExerciseUiModel> = emptyList(),
+    val editingExerciseDraft: ExerciseEditDraft? = null,
+    val isDeleteConfirmationVisible: Boolean = false,
+    val isSaving: Boolean = false,
+) {
+    val canSave: Boolean
+        get() = routineName.isNotBlank() && !isSaving
+
+    companion object {
+        const val DEFAULT_DAILY_TARGET_COUNT: Int = 2
+        const val DEFAULT_BREAK_DURATION_SECONDS: Int = 5
+        val DAILY_GOAL_OPTIONS: List<Int> = listOf(1, 2, 3)
+        val BREAK_DURATION_OPTIONS: List<Int> = listOf(5, 10)
+
+        const val MIN_REPETITIONS: Int = 1
+        const val MAX_REPETITIONS: Int = 50
+        const val MIN_SETS: Int = 1
+        const val MAX_SETS: Int = 10
+        const val MIN_PEAK_HOLD_SECONDS: Int = 0
+        const val MAX_PEAK_HOLD_SECONDS: Int = 60
+        const val MIN_TIMED_HOLD_SECONDS: Int = 5
+        const val MAX_TIMED_HOLD_SECONDS: Int = 180
+        const val TIMED_HOLD_STEP_SECONDS: Int = 5
+        const val MIN_REPETITION_PACE_SECONDS: Int = 2
+        const val MAX_REPETITION_PACE_SECONDS: Int = 30
+    }
+}
+
+sealed interface RoutineEditorIntent {
+    data class UpdateName(val name: String) : RoutineEditorIntent
+    data class SelectDailyGoal(val dailyTargetCount: Int) : RoutineEditorIntent
+    data class SelectBreakDuration(val breakDurationSeconds: Int) : RoutineEditorIntent
+    data object OpenExercisePicker : RoutineEditorIntent
+    data class ApplyPickedExerciseIds(val selectedExerciseIds: List<String>) : RoutineEditorIntent
+    data class OpenExerciseEditor(val itemId: String) : RoutineEditorIntent
+    data object DismissExerciseEditor : RoutineEditorIntent
+    data class AdjustDraftRepetitions(val delta: Int) : RoutineEditorIntent
+    data class AdjustDraftSets(val delta: Int) : RoutineEditorIntent
+    data class AdjustDraftHoldSeconds(val delta: Int) : RoutineEditorIntent
+    data class AdjustDraftRepetitionPaceSeconds(val delta: Int) : RoutineEditorIntent
+    data class UpdateDraftPractitionerNote(val note: String) : RoutineEditorIntent
+    data object SaveExerciseDraft : RoutineEditorIntent
+    data object RemoveEditingExercise : RoutineEditorIntent
+    data object SaveRoutine : RoutineEditorIntent
+    data object RequestDeleteRoutine : RoutineEditorIntent
+    data object DismissDeleteConfirmation : RoutineEditorIntent
+    data object ConfirmDeleteRoutine : RoutineEditorIntent
+    data object NavigateBack : RoutineEditorIntent
+}
+
+sealed interface RoutineEditorEffect {
+    data class OpenExerciseLibraryPicker(val selectedExerciseIds: List<String>) : RoutineEditorEffect
+    data object NavigateBack : RoutineEditorEffect
+}

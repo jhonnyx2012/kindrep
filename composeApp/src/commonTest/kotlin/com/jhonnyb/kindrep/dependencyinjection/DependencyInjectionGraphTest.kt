@@ -9,6 +9,7 @@ import com.jhonnyb.kindrep.domain.service.MediaAssetLocator
 import com.jhonnyb.kindrep.fakes.FakeExerciseCatalogRepository
 import com.jhonnyb.kindrep.fakes.FakeRoutineRepository
 import com.jhonnyb.kindrep.fakes.FakeUserPreferencesRepository
+import com.jhonnyb.kindrep.presentation.editor.RoutineEditorViewModel
 import com.jhonnyb.kindrep.presentation.picker.ExerciseLibraryPickerViewModel
 import com.jhonnyb.kindrep.presentation.player.GuidedSessionPlayerViewModel
 import com.jhonnyb.kindrep.presentation.routines.RoutinesViewModel
@@ -60,6 +61,11 @@ class DependencyInjectionGraphTest {
         assertNotNull(koin.get<MediaAssetLocator>())
         assertNotNull(koin.get<ApplicationShellViewModel>())
         assertNotNull(koin.get<RoutinesViewModel>())
+        assertNotNull(
+            koin.get<RoutineEditorViewModel> {
+                parametersOf(null)
+            },
+        )
         assertNotNull(
             koin.get<ExerciseLibraryPickerViewModel> {
                 parametersOf(listOf("ex-cat-cow"))

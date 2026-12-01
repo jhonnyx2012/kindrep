@@ -10,6 +10,7 @@ description: "Multi-module Clean Architecture boundaries (:domain, :data, :compo
 - **`:domain` (Pure Kotlin Core):**
   - Zero Compose, Android, UIKit, Room, DataStore, or Koin framework dependencies.
   - Owns rich business models (`domain.model`), repository interfaces (`domain.repository`), platform service contracts (`domain.service`), and focused use cases (`domain.usecase`).
+  - **No Pass-Through UseCase Boilerplate:** Never create a UseCase class that merely forwards calls to a single repository. `ViewModel`s should inject `:domain` repositories directly when a single repository suffices, and pure domain calculations (duration estimates, preview slicing, progress badges) should live directly on `:domain` models (`RoutineWithExercises`, `RoutineOverview`, `GuidedExerciseItem`). Reserve standalone UseCase classes for non-trivial algorithms (`ExercisePoseEvaluator`) or multi-repository orchestration.
   - **Deep Immutability Invariant:** Because [compose_stability.conf](../../compose_stability.conf) registers `com.jhonnyb.kindrep.domain.model.*` as stable for the Compose Compiler, every class in `domain/model/` **must** use `val` properties exclusively and read-only `List`/`Set`/`Map` interfaces—never `var` or `MutableCollection` (`:domain:verifyDomainImmutability` fails the build otherwise).
 - **`:data` (Repository & Persistence Implementations):**
   - Depends on `:domain`. Implements `:domain` repository interfaces using local data sources (Room, DataStore Preferences, bundled JSON catalogs).

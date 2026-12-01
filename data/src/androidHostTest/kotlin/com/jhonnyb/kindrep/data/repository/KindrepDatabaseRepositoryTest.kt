@@ -92,6 +92,7 @@ class KindrepDatabaseRepositoryTest {
                     targetRepetitions = 10,
                     holdSeconds = 3,
                     sets = 2,
+                    repetitionPaceSeconds = 6.0f,
                     practitionerNote = "Squeeze glutes gently",
                 ),
                 RoutineExercise(
@@ -113,6 +114,7 @@ class KindrepDatabaseRepositoryTest {
         assertEquals(listOf("ex-cat-cow", "ex-glute-bridge"), saved.exercises.map { it.exercise.id })
         assertEquals(listOf(0, 1), saved.exercises.map { it.routineExercise.orderIndex })
         assertEquals("Squeeze glutes gently", saved.exercises[1].routineExercise.practitionerNote)
+        assertEquals(6.0f, saved.exercises[1].routineExercise.repetitionPaceSeconds)
 
         // Updating routine replaces exercise list cleanly
         routineRepository.saveRoutine(

@@ -20,6 +20,7 @@ data class RoutineExercise(
     val targetRepetitions: Int,
     val holdSeconds: Int,
     val sets: Int,
+    val repetitionPaceSeconds: Float? = null,
     val practitionerNote: String? = null,
 )
 
@@ -27,16 +28,20 @@ data class RoutineExerciseDetail(
     val routineExercise: RoutineExercise,
     val exercise: Exercise,
 ) {
+    val effectiveRepetitionPaceSeconds: Float
+        get() = routineExercise.repetitionPaceSeconds?.takeIf { it > 0f }
+            ?: run {
+                val baseMovementSeconds =
+                    (exercise.defaultRepetitionPaceSeconds - exercise.defaultHoldSeconds)
+                        .coerceAtLeast(MINIMUM_MOVEMENT_SECONDS)
+                (baseMovementSeconds + routineExercise.holdSeconds.coerceAtLeast(0))
+                    .coerceAtLeast(MINIMUM_MOVEMENT_SECONDS)
+            }
+
     val singleSideDurationSeconds: Int
         get() = when (routineExercise.mode) {
             ExerciseExecutionMode.TIMED_HOLD -> routineExercise.holdSeconds.coerceAtLeast(1)
             ExerciseExecutionMode.REPETITIONS -> {
-                val baseMovementSeconds =
-                    (exercise.defaultRepetitionPaceSeconds - exercise.defaultHoldSeconds)
-                        .coerceAtLeast(MINIMUM_MOVEMENT_SECONDS)
-                val effectiveRepetitionPaceSeconds =
-                    (baseMovementSeconds + routineExercise.holdSeconds.coerceAtLeast(0))
-                        .coerceAtLeast(MINIMUM_MOVEMENT_SECONDS)
                 val safeRepetitions = routineExercise.targetRepetitions.coerceAtLeast(1)
                 ceil(safeRepetitions * effectiveRepetitionPaceSeconds).toInt().coerceAtLeast(1)
             }

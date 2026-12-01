@@ -11,11 +11,11 @@ import androidx.navigation.toRoute
 import com.jhonnyb.kindrep.generated.resources.Res
 import com.jhonnyb.kindrep.generated.resources.progress_subtitle
 import com.jhonnyb.kindrep.generated.resources.progress_title
-import com.jhonnyb.kindrep.generated.resources.routine_editor_edit_title
-import com.jhonnyb.kindrep.generated.resources.routine_editor_new_title
-import com.jhonnyb.kindrep.generated.resources.routine_editor_subtitle
 import com.jhonnyb.kindrep.platform.KeepScreenAwakeEffect
 import com.jhonnyb.kindrep.platform.PreferLandscapeOrientationEffect
+import com.jhonnyb.kindrep.presentation.editor.RoutineEditorEffect
+import com.jhonnyb.kindrep.presentation.editor.RoutineEditorIntent
+import com.jhonnyb.kindrep.presentation.editor.RoutineEditorViewModel
 import com.jhonnyb.kindrep.presentation.picker.ExerciseLibraryPickerEffect
 import com.jhonnyb.kindrep.presentation.picker.ExerciseLibraryPickerViewModel
 import com.jhonnyb.kindrep.presentation.player.GuidedSessionPlayerEffect
@@ -26,8 +26,8 @@ import com.jhonnyb.kindrep.presentation.shell.ApplicationShellIntent
 import com.jhonnyb.kindrep.presentation.shell.ApplicationShellState
 import com.jhonnyb.kindrep.ui.components.MainNavigationScaffold
 import com.jhonnyb.kindrep.ui.screens.checkin.PostSessionCheckInScreen
+import com.jhonnyb.kindrep.ui.screens.editor.RoutineEditorScreen
 import com.jhonnyb.kindrep.ui.screens.picker.ExerciseLibraryPickerScreen
-import com.jhonnyb.kindrep.ui.screens.placeholder.UpcomingDetailScreen
 import com.jhonnyb.kindrep.ui.screens.placeholder.UpcomingTabScreen
 import com.jhonnyb.kindrep.ui.screens.player.GuidedSessionPlayerScreen
 import com.jhonnyb.kindrep.ui.screens.routines.RoutinesScreen
@@ -137,16 +137,41 @@ fun KindrepNavigationHost(
 
         composable<KindrepDestination.RoutineEditor> { backStackEntry ->
             val destination = backStackEntry.toRoute<KindrepDestination.RoutineEditor>()
-            UpcomingDetailScreen(
-                title = stringResource(
-                    if (destination.routineIdentifier == null) {
-                        Res.string.routine_editor_new_title
-                    } else {
-                        Res.string.routine_editor_edit_title
-                    },
-                ),
-                subtitle = stringResource(Res.string.routine_editor_subtitle),
-                onBack = { navigationController.popBackStack() },
+            val editorViewModel: RoutineEditorViewModel = koinViewModel(
+                parameters = { parametersOf(destination.routineIdentifier) },
+            )
+            val editorState by editorViewModel.state.collectAsStateWithLifecycle()
+            val pickedExerciseIds by backStackEntry.savedStateHandle
+                .getStateFlow<List<String>?>(SELECTED_EXERCISE_IDS_RESULT_KEY, null)
+                .collectAsStateWithLifecycle()
+
+            LaunchedEffect(pickedExerciseIds) {
+                val selectedIds = pickedExerciseIds ?: return@LaunchedEffect
+                editorViewModel.onIntent(RoutineEditorIntent.ApplyPickedExerciseIds(selectedIds))
+                backStackEntry.savedStateHandle.remove<List<String>>(SELECTED_EXERCISE_IDS_RESULT_KEY)
+            }
+
+            LaunchedEffect(editorViewModel) {
+                editorViewModel.effects.collect { effect ->
+                    when (effect) {
+                        is RoutineEditorEffect.OpenExerciseLibraryPicker -> {
+                            navigationController.navigate(
+                                KindrepDestination.ExerciseLibraryPicker(
+                                    selectedExerciseIds = effect.selectedExerciseIds,
+                                ),
+                            )
+                        }
+
+                        RoutineEditorEffect.NavigateBack -> {
+                            navigationController.popBackStack()
+                        }
+                    }
+                }
+            }
+
+            RoutineEditorScreen(
+                state = editorState,
+                onIntent = editorViewModel::onIntent,
             )
         }
 

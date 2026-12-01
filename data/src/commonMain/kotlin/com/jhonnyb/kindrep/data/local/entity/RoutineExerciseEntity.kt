@@ -36,5 +36,6 @@ data class RoutineExerciseEntity(
     val targetRepetitions: Int,
     val holdSeconds: Int,
     val sets: Int,
+    val repetitionPaceSeconds: Float? = null,
     val practitionerNote: String?,
 )

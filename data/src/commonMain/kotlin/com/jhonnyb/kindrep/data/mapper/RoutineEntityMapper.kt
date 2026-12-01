@@ -34,6 +34,7 @@ internal fun RoutineExerciseEntity.toDomain(): RoutineExercise = RoutineExercise
     targetRepetitions = targetRepetitions,
     holdSeconds = holdSeconds,
     sets = sets,
+    repetitionPaceSeconds = repetitionPaceSeconds,
     practitionerNote = practitionerNote,
 )
 
@@ -46,5 +47,6 @@ internal fun RoutineExercise.toEntity(): RoutineExerciseEntity = RoutineExercise
     targetRepetitions = targetRepetitions,
     holdSeconds = holdSeconds,
     sets = sets,
+    repetitionPaceSeconds = repetitionPaceSeconds,
     practitionerNote = practitionerNote,
 )

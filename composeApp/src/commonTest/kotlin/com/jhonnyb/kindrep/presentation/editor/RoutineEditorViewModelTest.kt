@@ -1,0 +1,256 @@
+package com.jhonnyb.kindrep.presentation.editor
+
+import com.jhonnyb.kindrep.domain.model.BodyArea
+import com.jhonnyb.kindrep.domain.model.Exercise
+import com.jhonnyb.kindrep.domain.model.ExerciseExecutionMode
+import com.jhonnyb.kindrep.domain.model.Routine
+import com.jhonnyb.kindrep.domain.model.RoutineExercise
+import com.jhonnyb.kindrep.domain.model.RoutineExerciseDetail
+import com.jhonnyb.kindrep.domain.model.RoutineWithExercises
+import com.jhonnyb.kindrep.fakes.FakeExerciseCatalogRepository
+import com.jhonnyb.kindrep.fakes.FakeRoutineRepository
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class RoutineEditorViewModelTest {
+
+    private val catCow = sampleExercise(
+        id = "ex-cat-cow",
+        name = "Cat-Cow",
+        bodyArea = BodyArea.LOWER_BACK,
+        defaultRepetitions = 5,
+        defaultSets = 2,
+        defaultHoldSeconds = 5,
+        defaultRepetitionPaceSeconds = 8.0f,
+    )
+    private val birdDog = sampleExercise(
+        id = "ex-bird-dog",
+        name = "Bird Dog",
+        bodyArea = BodyArea.CORE,
+        isBilateral = true,
+        defaultRepetitions = 8,
+        defaultSets = 2,
+        defaultHoldSeconds = 3,
+        defaultRepetitionPaceSeconds = 5.5f,
+    )
+    private val childsPose = sampleExercise(
+        id = "ex-childs-pose",
+        name = "Child's Pose",
+        bodyArea = BodyArea.LOWER_BACK,
+        defaultMode = ExerciseExecutionMode.TIMED_HOLD,
+        defaultRepetitions = 1,
+        defaultSets = 2,
+        defaultHoldSeconds = 30,
+        defaultRepetitionPaceSeconds = 34.0f,
+    )
+    private val catalog = listOf(catCow, birdDog, childsPose)
+
+    @BeforeTest
+    fun setUp() {
+        Dispatchers.setMain(UnconfinedTestDispatcher())
+    }
+
+    @AfterTest
+    fun tearDown() {
+        Dispatchers.resetMain()
+    }
+
+    @Test
+    fun newRoutineStartsWithSensibleDefaultsAndBlocksSavingUntilNamed() = runTest {
+        val routineRepository = FakeRoutineRepository(exercisesById = catalog.associateBy { it.id })
+        val viewModel = RoutineEditorViewModel(
+            routineRepository = routineRepository,
+            exerciseCatalogRepository = FakeExerciseCatalogRepository(catalog),
+            routineId = null,
+            currentTimeMillisProvider = { 1_700_000_000_000L },
+        )
+        val emittedEffects = mutableListOf<RoutineEditorEffect>()
+        val collector = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.effects.collect { emittedEffects += it }
+        }
+
+        val initialState = viewModel.state.value
+        assertFalse(initialState.isLoading)
+        assertTrue(initialState.isNewRoutine)
+        assertEquals(2, initialState.dailyTargetCount)
+        assertEquals(5, initialState.breakDurationSeconds)
+        assertFalse(initialState.canSave)
+
+        viewModel.onIntent(RoutineEditorIntent.SaveRoutine)
+        assertTrue(emittedEffects.isEmpty())
+        assertNull(routineRepository.getRoutineById("routine-1700000000000"))
+
+        viewModel.onIntent(RoutineEditorIntent.UpdateName("  Lower Back Recovery  "))
+        viewModel.onIntent(RoutineEditorIntent.SelectDailyGoal(3))
+        viewModel.onIntent(RoutineEditorIntent.SelectBreakDuration(10))
+        viewModel.onIntent(RoutineEditorIntent.ApplyPickedExerciseIds(listOf("ex-bird-dog")))
+        viewModel.onIntent(RoutineEditorIntent.SaveRoutine)
+
+        val saved = routineRepository.getRoutineById("routine-1700000000000")
+        assertNotNull(saved)
+        assertEquals("Lower Back Recovery", saved.routine.name)
+        assertEquals(3, saved.routine.dailyTargetCount)
+        assertEquals(10, saved.routine.breakDurationSeconds)
+        assertEquals(listOf("ex-bird-dog"), saved.exercises.map { it.exercise.id })
+        assertEquals(6.0f, saved.exercises.first().routineExercise.repetitionPaceSeconds)
+        assertEquals<List<RoutineEditorEffect>>(listOf(RoutineEditorEffect.NavigateBack), emittedEffects)
+        collector.cancel()
+    }
+
+    @Test
+    fun applyingPickedExercisesPreservesExistingCustomizationsAndAppendsNewDefaults() = runTest {
+        val existingRoutine = RoutineWithExercises(
+            routine = Routine(
+                id = "routine-back",
+                name = "Back Plan",
+                dailyTargetCount = 2,
+                breakDurationSeconds = 5,
+                createdAtEpochMilliseconds = 1_000L,
+            ),
+            exercises = listOf(
+                RoutineExerciseDetail(
+                    routineExercise = RoutineExercise(
+                        id = "re-custom-bird-dog",
+                        routineId = "routine-back",
+                        exerciseId = "ex-bird-dog",
+                        orderIndex = 0,
+                        mode = ExerciseExecutionMode.REPETITIONS,
+                        targetRepetitions = 12,
+                        holdSeconds = 5,
+                        sets = 3,
+                        repetitionPaceSeconds = 7.0f,
+                        practitionerNote = "Keep hips level",
+                    ),
+                    exercise = birdDog,
+                ),
+            ),
+        )
+        val viewModel = RoutineEditorViewModel(
+            routineRepository = FakeRoutineRepository(
+                initialRoutines = listOf(existingRoutine),
+                exercisesById = catalog.associateBy { it.id },
+            ),
+            exerciseCatalogRepository = FakeExerciseCatalogRepository(catalog),
+            routineId = "routine-back",
+            currentTimeMillisProvider = { 2_000L },
+        )
+
+        viewModel.onIntent(
+            RoutineEditorIntent.ApplyPickedExerciseIds(listOf("ex-bird-dog", "ex-childs-pose")),
+        )
+
+        val exercises = viewModel.state.value.exercises
+        assertEquals(listOf("ex-bird-dog", "ex-childs-pose"), exercises.map { it.exerciseId })
+        assertEquals(12, exercises[0].targetRepetitions)
+        assertEquals(3, exercises[0].sets)
+        assertEquals(7, exercises[0].repetitionPaceSeconds)
+        assertEquals("Keep hips level", exercises[0].practitionerNote)
+        assertEquals(30, exercises[1].holdSeconds)
+        assertEquals(ExerciseExecutionMode.TIMED_HOLD, exercises[1].mode)
+    }
+
+    @Test
+    fun editingExerciseSheetEnforcesBoundsSavesChangesAndSupportsRemoval() = runTest {
+        val viewModel = RoutineEditorViewModel(
+            routineRepository = FakeRoutineRepository(exercisesById = catalog.associateBy { it.id }),
+            exerciseCatalogRepository = FakeExerciseCatalogRepository(catalog),
+            routineId = null,
+            currentTimeMillisProvider = { 5_000L },
+        )
+        viewModel.onIntent(RoutineEditorIntent.ApplyPickedExerciseIds(listOf("ex-cat-cow", "ex-bird-dog")))
+        val firstItemId = viewModel.state.value.exercises.first().id
+
+        viewModel.onIntent(RoutineEditorIntent.OpenExerciseEditor(firstItemId))
+        viewModel.onIntent(RoutineEditorIntent.AdjustDraftRepetitions(-100))
+        viewModel.onIntent(RoutineEditorIntent.AdjustDraftSets(50))
+        viewModel.onIntent(RoutineEditorIntent.AdjustDraftHoldSeconds(-100))
+        viewModel.onIntent(RoutineEditorIntent.AdjustDraftRepetitionPaceSeconds(-100))
+        viewModel.onIntent(RoutineEditorIntent.UpdateDraftPractitionerNote("  Move gently  "))
+        viewModel.onIntent(RoutineEditorIntent.SaveExerciseDraft)
+
+        val updated = viewModel.state.value.exercises.first()
+        assertNull(viewModel.state.value.editingExerciseDraft)
+        assertEquals(RoutineEditorState.MIN_REPETITIONS, updated.targetRepetitions)
+        assertEquals(RoutineEditorState.MAX_SETS, updated.sets)
+        assertEquals(RoutineEditorState.MIN_PEAK_HOLD_SECONDS, updated.holdSeconds)
+        assertEquals(RoutineEditorState.MIN_REPETITION_PACE_SECONDS, updated.repetitionPaceSeconds)
+        assertEquals("Move gently", updated.practitionerNote)
+
+        viewModel.onIntent(RoutineEditorIntent.OpenExerciseEditor(firstItemId))
+        viewModel.onIntent(RoutineEditorIntent.RemoveEditingExercise)
+        assertNull(viewModel.state.value.editingExerciseDraft)
+        assertEquals(listOf("ex-bird-dog"), viewModel.state.value.exercises.map { it.exerciseId })
+    }
+
+    @Test
+    fun deletingExistingRoutineRequiresConfirmationAndNavigatesBack() = runTest {
+        val existingRoutine = RoutineWithExercises(
+            routine = Routine(
+                id = "routine-delete",
+                name = "Delete Me",
+                dailyTargetCount = 1,
+                breakDurationSeconds = 5,
+                createdAtEpochMilliseconds = 1_000L,
+            ),
+            exercises = emptyList(),
+        )
+        val routineRepository = FakeRoutineRepository(initialRoutines = listOf(existingRoutine))
+        val viewModel = RoutineEditorViewModel(
+            routineRepository = routineRepository,
+            exerciseCatalogRepository = FakeExerciseCatalogRepository(catalog),
+            routineId = "routine-delete",
+        )
+        val emittedEffects = mutableListOf<RoutineEditorEffect>()
+        val collector = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.effects.collect { emittedEffects += it }
+        }
+
+        viewModel.onIntent(RoutineEditorIntent.RequestDeleteRoutine)
+        assertTrue(viewModel.state.value.isDeleteConfirmationVisible)
+
+        viewModel.onIntent(RoutineEditorIntent.ConfirmDeleteRoutine)
+        assertFalse(viewModel.state.value.isDeleteConfirmationVisible)
+        assertNull(routineRepository.getRoutineById("routine-delete"))
+        assertEquals<List<RoutineEditorEffect>>(listOf(RoutineEditorEffect.NavigateBack), emittedEffects)
+        collector.cancel()
+    }
+
+    private fun sampleExercise(
+        id: String,
+        name: String,
+        bodyArea: BodyArea,
+        isBilateral: Boolean = false,
+        defaultMode: ExerciseExecutionMode = ExerciseExecutionMode.REPETITIONS,
+        defaultRepetitions: Int = 8,
+        defaultSets: Int = 2,
+        defaultHoldSeconds: Int = 3,
+        defaultRepetitionPaceSeconds: Float = 5.0f,
+    ): Exercise = Exercise(
+        id = id,
+        name = name,
+        bodyArea = bodyArea,
+        mediaKey = "cat_cow",
+        audioCueKey = "cue_cat_cow",
+        isBilateral = isBilateral,
+        defaultMode = defaultMode,
+        defaultRepetitions = defaultRepetitions,
+        defaultSets = defaultSets,
+        defaultHoldSeconds = defaultHoldSeconds,
+        defaultRepetitionPaceSeconds = defaultRepetitionPaceSeconds,
+        cues = emptyList(),
+    )
+}

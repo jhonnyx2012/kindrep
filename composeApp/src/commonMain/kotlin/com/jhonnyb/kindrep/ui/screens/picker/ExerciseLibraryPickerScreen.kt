@@ -42,13 +42,6 @@ import androidx.compose.ui.unit.sp
 import com.jhonnyb.kindrep.domain.model.BodyArea
 import com.jhonnyb.kindrep.domain.model.ExerciseExecutionMode
 import com.jhonnyb.kindrep.generated.resources.Res
-import com.jhonnyb.kindrep.generated.resources.body_area_calves_ankles
-import com.jhonnyb.kindrep.generated.resources.body_area_core
-import com.jhonnyb.kindrep.generated.resources.body_area_hips_glutes
-import com.jhonnyb.kindrep.generated.resources.body_area_knees
-import com.jhonnyb.kindrep.generated.resources.body_area_lower_back
-import com.jhonnyb.kindrep.generated.resources.body_area_neck
-import com.jhonnyb.kindrep.generated.resources.body_area_upper_back_shoulders
 import com.jhonnyb.kindrep.generated.resources.exercise_picker_add_action
 import com.jhonnyb.kindrep.generated.resources.exercise_picker_added_action
 import com.jhonnyb.kindrep.generated.resources.exercise_picker_clear_filters
@@ -73,7 +66,7 @@ import com.jhonnyb.kindrep.presentation.picker.ExercisePickerItemUiModel
 import com.jhonnyb.kindrep.ui.components.DefaultScreenMaxContentWidth
 import com.jhonnyb.kindrep.ui.theme.KindrepTheme
 import com.jhonnyb.kindrep.ui.theme.LocalKindrepPalette
-import org.jetbrains.compose.resources.StringResource
+import com.jhonnyb.kindrep.ui.theme.labelResource
 import org.jetbrains.compose.resources.stringResource
 
 private const val PICKER_HEADER_KEY = "picker-header"
@@ -550,16 +543,6 @@ private fun exerciseMetadataLabel(exercise: ExercisePickerItemUiModel): String {
             )
         }
     }
-}
-
-private fun BodyArea.labelResource(): StringResource = when (this) {
-    BodyArea.LOWER_BACK -> Res.string.body_area_lower_back
-    BodyArea.HIPS_GLUTES -> Res.string.body_area_hips_glutes
-    BodyArea.KNEES -> Res.string.body_area_knees
-    BodyArea.CALVES_ANKLES -> Res.string.body_area_calves_ankles
-    BodyArea.CORE -> Res.string.body_area_core
-    BodyArea.UPPER_BACK_SHOULDERS -> Res.string.body_area_upper_back_shoulders
-    BodyArea.NECK -> Res.string.body_area_neck
 }
 
 @Preview(widthDp = 402, heightDp = 874)

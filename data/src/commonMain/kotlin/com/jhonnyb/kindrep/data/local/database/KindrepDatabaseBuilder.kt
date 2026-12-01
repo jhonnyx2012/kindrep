@@ -12,4 +12,5 @@ internal fun buildKindrepDatabase(
 ): KindrepDatabase = builder
     .setDriver(BundledSQLiteDriver())
     .setQueryCoroutineContext(Dispatchers.IO)
+    .fallbackToDestructiveMigration(dropAllTables = true)
     .build()
