@@ -6,6 +6,7 @@ import com.jhonnyb.kindrep.domain.service.MediaAssetLocator
 import com.jhonnyb.kindrep.platform.ComposeResourceExerciseCatalogJsonSource
 import com.jhonnyb.kindrep.platform.createPlatformAudioCueService
 import com.jhonnyb.kindrep.platform.createPlatformMediaAssetLocator
+import com.jhonnyb.kindrep.presentation.picker.ExerciseLibraryPickerViewModel
 import com.jhonnyb.kindrep.presentation.player.GuidedSessionPlayerViewModel
 import com.jhonnyb.kindrep.presentation.routines.RoutinesViewModel
 import com.jhonnyb.kindrep.presentation.shell.ApplicationShellViewModel
@@ -21,6 +22,12 @@ val applicationModule = module {
     single<MediaAssetLocator> { createPlatformMediaAssetLocator() }
     viewModel { ApplicationShellViewModel(get(), get(), get()) }
     viewModel { RoutinesViewModel(routineRepository = get()) }
+    viewModel { parameters ->
+        ExerciseLibraryPickerViewModel(
+            exerciseCatalogRepository = get(),
+            initialSelectedExerciseIds = parameters.getOrNull<List<String>>().orEmpty(),
+        )
+    }
     viewModel { GuidedSessionPlayerViewModel(audioCueService = get()) }
 }
 

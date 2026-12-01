@@ -17,7 +17,9 @@ sealed interface KindrepDestination {
     data class RoutineEditor(val routineIdentifier: String? = null) : KindrepDestination
 
     @Serializable
-    data class ExerciseLibraryPicker(val routineIdentifier: String) : KindrepDestination
+    data class ExerciseLibraryPicker(
+        val selectedExerciseIds: List<String> = emptyList(),
+    ) : KindrepDestination
 
     @Serializable
     data class GuidedSessionPlayer(val routineIdentifier: String) : KindrepDestination

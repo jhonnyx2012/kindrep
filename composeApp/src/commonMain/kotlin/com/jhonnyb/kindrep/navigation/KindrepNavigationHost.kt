@@ -9,8 +9,6 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
 import com.jhonnyb.kindrep.generated.resources.Res
-import com.jhonnyb.kindrep.generated.resources.exercise_picker_subtitle
-import com.jhonnyb.kindrep.generated.resources.exercise_picker_title
 import com.jhonnyb.kindrep.generated.resources.progress_subtitle
 import com.jhonnyb.kindrep.generated.resources.progress_title
 import com.jhonnyb.kindrep.generated.resources.routine_editor_edit_title
@@ -18,6 +16,8 @@ import com.jhonnyb.kindrep.generated.resources.routine_editor_new_title
 import com.jhonnyb.kindrep.generated.resources.routine_editor_subtitle
 import com.jhonnyb.kindrep.platform.KeepScreenAwakeEffect
 import com.jhonnyb.kindrep.platform.PreferLandscapeOrientationEffect
+import com.jhonnyb.kindrep.presentation.picker.ExerciseLibraryPickerEffect
+import com.jhonnyb.kindrep.presentation.picker.ExerciseLibraryPickerViewModel
 import com.jhonnyb.kindrep.presentation.player.GuidedSessionPlayerEffect
 import com.jhonnyb.kindrep.presentation.player.GuidedSessionPlayerViewModel
 import com.jhonnyb.kindrep.presentation.routines.RoutinesEffect
@@ -26,6 +26,7 @@ import com.jhonnyb.kindrep.presentation.shell.ApplicationShellIntent
 import com.jhonnyb.kindrep.presentation.shell.ApplicationShellState
 import com.jhonnyb.kindrep.ui.components.MainNavigationScaffold
 import com.jhonnyb.kindrep.ui.screens.checkin.PostSessionCheckInScreen
+import com.jhonnyb.kindrep.ui.screens.picker.ExerciseLibraryPickerScreen
 import com.jhonnyb.kindrep.ui.screens.placeholder.UpcomingDetailScreen
 import com.jhonnyb.kindrep.ui.screens.placeholder.UpcomingTabScreen
 import com.jhonnyb.kindrep.ui.screens.player.GuidedSessionPlayerScreen
@@ -34,8 +35,10 @@ import com.jhonnyb.kindrep.ui.screens.today.TodayHomeScreen
 import com.jhonnyb.kindrep.ui.screens.welcome.WelcomeDisclaimerScreen
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
+import org.koin.core.parameter.parametersOf
 
 private const val PREVIEW_SESSION_IDENTIFIER = "preview-session"
+const val SELECTED_EXERCISE_IDS_RESULT_KEY: String = "selected_exercise_ids_result"
 
 @Composable
 fun KindrepNavigationHost(
@@ -147,11 +150,29 @@ fun KindrepNavigationHost(
             )
         }
 
-        composable<KindrepDestination.ExerciseLibraryPicker> {
-            UpcomingDetailScreen(
-                title = stringResource(Res.string.exercise_picker_title),
-                subtitle = stringResource(Res.string.exercise_picker_subtitle),
-                onBack = { navigationController.popBackStack() },
+        composable<KindrepDestination.ExerciseLibraryPicker> { backStackEntry ->
+            val destination = backStackEntry.toRoute<KindrepDestination.ExerciseLibraryPicker>()
+            val pickerViewModel: ExerciseLibraryPickerViewModel = koinViewModel(
+                parameters = { parametersOf(destination.selectedExerciseIds) },
+            )
+            val pickerState by pickerViewModel.state.collectAsStateWithLifecycle()
+
+            LaunchedEffect(pickerViewModel) {
+                pickerViewModel.effects.collect { effect ->
+                    when (effect) {
+                        is ExerciseLibraryPickerEffect.ReturnSelection -> {
+                            navigationController.previousBackStackEntry
+                                ?.savedStateHandle
+                                ?.set(SELECTED_EXERCISE_IDS_RESULT_KEY, effect.selectedExerciseIds)
+                            navigationController.popBackStack()
+                        }
+                    }
+                }
+            }
+
+            ExerciseLibraryPickerScreen(
+                state = pickerState,
+                onIntent = pickerViewModel::onIntent,
             )
         }
 

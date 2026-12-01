@@ -320,8 +320,31 @@
     <string name="routine_editor_new_title">New Routine</string>
     <string name="routine_editor_edit_title">Edit Routine</string>
     <string name="routine_editor_subtitle">Routine Builder and Exercise Picker arriving in Week 2.</string>
-    <string name="exercise_picker_title">Exercise Library</string>
+    <string name="exercise_picker_title">Add Exercises</string>
     <string name="exercise_picker_subtitle">Add only exercises recommended by your practitioner.</string>
+    <string name="exercise_picker_done_count">Done (%1$d)</string>
+    <string name="exercise_picker_done">Done</string>
+    <string name="exercise_picker_search_placeholder">Search back, hips, shoulders…</string>
+    <string name="exercise_picker_clear_search">×</string>
+    <string name="exercise_picker_filter_all">All</string>
+    <string name="body_area_lower_back">Lower Back</string>
+    <string name="body_area_hips_glutes">Hips</string>
+    <string name="body_area_knees">Knees</string>
+    <string name="body_area_calves_ankles">Calves</string>
+    <string name="body_area_core">Core</string>
+    <string name="body_area_upper_back_shoulders">Shoulders</string>
+    <string name="body_area_neck">Neck</string>
+    <string name="exercise_picker_add_action">+ Add</string>
+    <string name="exercise_picker_added_action">✓ Added</string>
+    <string name="exercise_picker_meta_reps">%1$s · %2$d reps · %3$d sets</string>
+    <string name="exercise_picker_meta_reps_hold">%1$s · %2$d reps · %3$d sets · %4$ds hold</string>
+    <string name="exercise_picker_meta_bilateral_reps">%1$s · %2$d / side · %3$d sets</string>
+    <string name="exercise_picker_meta_bilateral_reps_hold">%1$s · %2$d / side · %3$d sets · %4$ds hold</string>
+    <string name="exercise_picker_meta_timed_hold">%1$s · %2$ds hold · %3$d sets</string>
+    <string name="exercise_picker_meta_bilateral_timed_hold">%1$s · %2$ds / side · %3$d sets</string>
+    <string name="exercise_picker_empty_title">No matching exercises</string>
+    <string name="exercise_picker_empty_subtitle">Try another search term or clear your body-area filter.</string>
+    <string name="exercise_picker_clear_filters">Clear filters</string>
     <string name="navigation_back_action">← Back</string>
 
     <!-- Reusable Routine Strings -->
