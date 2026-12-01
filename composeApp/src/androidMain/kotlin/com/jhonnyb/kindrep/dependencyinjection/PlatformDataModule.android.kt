@@ -7,11 +7,21 @@ import com.jhonnyb.kindrep.domain.repository.ExerciseCatalogRepository
 import com.jhonnyb.kindrep.domain.repository.RoutineRepository
 import com.jhonnyb.kindrep.domain.repository.SessionLogRepository
 import com.jhonnyb.kindrep.domain.repository.UserPreferencesRepository
+import com.jhonnyb.kindrep.domain.service.AudioCueService
+import com.jhonnyb.kindrep.domain.service.MediaAssetLocator
+import com.jhonnyb.kindrep.platform.AndroidAudioCueService
+import com.jhonnyb.kindrep.platform.AndroidMediaAssetLocator
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.module.Module
 import org.koin.dsl.module
 
 actual fun platformDataModule(): Module = module {
+    single<AudioCueService> {
+        AndroidAudioCueService(context = androidContext())
+    }
+    single<MediaAssetLocator> {
+        AndroidMediaAssetLocator(context = androidContext())
+    }
     single<UserPreferencesRepository> {
         createAndroidUserPreferencesRepository(context = androidContext())
     }

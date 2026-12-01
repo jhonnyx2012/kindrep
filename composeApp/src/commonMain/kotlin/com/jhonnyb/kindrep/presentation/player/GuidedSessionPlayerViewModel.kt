@@ -11,6 +11,7 @@ import com.jhonnyb.kindrep.domain.repository.RoutineRepository
 import com.jhonnyb.kindrep.domain.repository.SessionLogRepository
 import com.jhonnyb.kindrep.domain.service.AudioCueKeys
 import com.jhonnyb.kindrep.domain.service.AudioCueService
+import com.jhonnyb.kindrep.domain.service.MediaAssetLocator
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -25,6 +26,7 @@ class GuidedSessionPlayerViewModel(
     private val routineRepository: RoutineRepository,
     private val sessionLogRepository: SessionLogRepository,
     private val audioCueService: AudioCueService,
+    private val mediaAssetLocator: MediaAssetLocator,
     private val routineIdentifier: String? = null,
     private val currentTimeMillisProvider: () -> Long = {
         Clock.System.now().toEpochMilliseconds()
@@ -117,6 +119,15 @@ class GuidedSessionPlayerViewModel(
             }
 
             val guidedExercises = routineWithExercises.exercises.map { it.toGuidedExerciseItem() }
+            val resolvedVideoPaths = buildMap {
+                guidedExercises.forEach { item ->
+                    if (!containsKey(item.mediaKey)) {
+                        mediaAssetLocator.resolveLocalVideoPath(item.mediaKey)
+                            ?.takeIf { it.isNotBlank() }
+                            ?.let { path -> put(item.mediaKey, path) }
+                    }
+                }
+            }
             val breakSeconds = routineWithExercises.routine.breakDurationSeconds.coerceAtLeast(0)
             loadedRoutineId = routineWithExercises.routine.id
             sessionStartedAtEpochMilliseconds = currentTimeMillisProvider()
@@ -124,6 +135,7 @@ class GuidedSessionPlayerViewModel(
                 GuidedSessionPlayerState(
                     routineName = routineWithExercises.routine.name,
                     exercises = guidedExercises,
+                    localVideoPathByMediaKey = resolvedVideoPaths,
                     isLoading = false,
                     loadError = null,
                     mode = GuidedPlayerMode.BREAK,
@@ -462,6 +474,13 @@ class GuidedSessionPlayerViewModel(
                 ),
             )
         }
+    }
+
+    override fun onCleared() {
+        if (!hasFinishedSession) {
+            audioCueService.release()
+        }
+        super.onCleared()
     }
 
     private fun resetPhaseThrottle() {

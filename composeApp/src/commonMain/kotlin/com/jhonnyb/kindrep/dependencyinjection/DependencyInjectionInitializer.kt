@@ -1,11 +1,7 @@
 package com.jhonnyb.kindrep.dependencyinjection
 
 import com.jhonnyb.kindrep.data.seed.ExerciseCatalogJsonSource
-import com.jhonnyb.kindrep.domain.service.AudioCueService
-import com.jhonnyb.kindrep.domain.service.MediaAssetLocator
 import com.jhonnyb.kindrep.platform.ComposeResourceExerciseCatalogJsonSource
-import com.jhonnyb.kindrep.platform.createPlatformAudioCueService
-import com.jhonnyb.kindrep.platform.createPlatformMediaAssetLocator
 import com.jhonnyb.kindrep.presentation.editor.RoutineEditorViewModel
 import com.jhonnyb.kindrep.presentation.picker.ExerciseLibraryPickerViewModel
 import com.jhonnyb.kindrep.presentation.player.GuidedSessionPlayerViewModel
@@ -20,8 +16,6 @@ import org.koin.dsl.module
 
 val applicationModule = module {
     single<ExerciseCatalogJsonSource> { ComposeResourceExerciseCatalogJsonSource() }
-    single<AudioCueService> { createPlatformAudioCueService() }
-    single<MediaAssetLocator> { createPlatformMediaAssetLocator() }
     viewModel { ApplicationShellViewModel(get(), get(), get()) }
     viewModel { TodayViewModel(routineRepository = get(), sessionLogRepository = get()) }
     viewModel { RoutinesViewModel(routineRepository = get()) }
@@ -43,6 +37,7 @@ val applicationModule = module {
             routineRepository = get(),
             sessionLogRepository = get(),
             audioCueService = get(),
+            mediaAssetLocator = get(),
             routineIdentifier = parameters.getOrNull<String>(),
         )
     }

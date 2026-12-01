@@ -5,7 +5,7 @@ import androidx.compose.ui.Modifier
 
 @Composable
 expect fun LoopingExerciseVideo(
-    mediaKey: String,
+    videoPath: String,
     isPlaying: Boolean,
     modifier: Modifier = Modifier,
 )

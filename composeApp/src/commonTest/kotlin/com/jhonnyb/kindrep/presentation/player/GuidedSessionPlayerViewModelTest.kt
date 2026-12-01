@@ -1,5 +1,9 @@
 package com.jhonnyb.kindrep.presentation.player
 
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.viewmodel.CreationExtras
 import com.jhonnyb.kindrep.domain.model.BodyArea
 import com.jhonnyb.kindrep.domain.model.Exercise
 import com.jhonnyb.kindrep.domain.model.ExerciseExecutionMode
@@ -11,6 +15,7 @@ import com.jhonnyb.kindrep.domain.model.RoutineExerciseDetail
 import com.jhonnyb.kindrep.domain.model.RoutineWithExercises
 import com.jhonnyb.kindrep.domain.service.AudioCueKeys
 import com.jhonnyb.kindrep.fakes.FakeAudioCueService
+import com.jhonnyb.kindrep.fakes.FakeMediaAssetLocator
 import com.jhonnyb.kindrep.fakes.FakeRoutineRepository
 import com.jhonnyb.kindrep.fakes.FakeSessionLogRepository
 import com.jhonnyb.kindrep.ui.animation.ExerciseMediaKeys
@@ -21,6 +26,7 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlin.reflect.KClass
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -147,6 +153,7 @@ class GuidedSessionPlayerViewModelTest {
             routineRepository = FakeRoutineRepository(listOf(routine)),
             sessionLogRepository = FakeSessionLogRepository(),
             audioCueService = FakeAudioCueService(),
+            mediaAssetLocator = FakeMediaAssetLocator(),
             routineIdentifier = "routine-1",
         )
         val initialState = viewModel.state.value
@@ -179,6 +186,7 @@ class GuidedSessionPlayerViewModelTest {
             routineRepository = FakeRoutineRepository(emptyList()),
             sessionLogRepository = fakeSessionLogRepository,
             audioCueService = FakeAudioCueService(),
+            mediaAssetLocator = FakeMediaAssetLocator(),
             routineIdentifier = "missing-routine",
         )
 
@@ -210,6 +218,7 @@ class GuidedSessionPlayerViewModelTest {
             routineRepository = FakeRoutineRepository(listOf(emptyRoutine)),
             sessionLogRepository = fakeSessionLogRepository,
             audioCueService = FakeAudioCueService(),
+            mediaAssetLocator = FakeMediaAssetLocator(),
             routineIdentifier = "routine-1",
         )
 
@@ -238,6 +247,7 @@ class GuidedSessionPlayerViewModelTest {
             routineRepository = FakeRoutineRepository(listOf(routine)),
             sessionLogRepository = fakeSessionLogRepository,
             audioCueService = fakeAudio,
+            mediaAssetLocator = FakeMediaAssetLocator(),
             routineIdentifier = "routine-1",
             currentTimeMillisProvider = { nowMillis },
         )
@@ -323,6 +333,7 @@ class GuidedSessionPlayerViewModelTest {
             routineRepository = FakeRoutineRepository(listOf(routine)),
             sessionLogRepository = fakeSessionLogRepository,
             audioCueService = FakeAudioCueService(),
+            mediaAssetLocator = FakeMediaAssetLocator(),
             routineIdentifier = "routine-1",
             currentTimeMillisProvider = { nowMillis },
         )
@@ -353,6 +364,7 @@ class GuidedSessionPlayerViewModelTest {
             routineRepository = FakeRoutineRepository(listOf(routine)),
             sessionLogRepository = FakeSessionLogRepository(),
             audioCueService = FakeAudioCueService(),
+            mediaAssetLocator = FakeMediaAssetLocator(),
             routineIdentifier = "routine-1",
         )
 
@@ -380,6 +392,7 @@ class GuidedSessionPlayerViewModelTest {
             routineRepository = FakeRoutineRepository(listOf(routine)),
             sessionLogRepository = FakeSessionLogRepository(),
             audioCueService = FakeAudioCueService(),
+            mediaAssetLocator = FakeMediaAssetLocator(),
             routineIdentifier = "routine-1",
         )
         viewModel.onIntent(GuidedSessionPlayerIntent.SkipBreak)
@@ -422,6 +435,7 @@ class GuidedSessionPlayerViewModelTest {
             routineRepository = FakeRoutineRepository(listOf(routine)),
             sessionLogRepository = FakeSessionLogRepository(),
             audioCueService = FakeAudioCueService(),
+            mediaAssetLocator = FakeMediaAssetLocator(),
             routineIdentifier = "routine-1",
         )
 
@@ -441,6 +455,7 @@ class GuidedSessionPlayerViewModelTest {
             routineRepository = FakeRoutineRepository(listOf(routine)),
             sessionLogRepository = FakeSessionLogRepository(),
             audioCueService = FakeAudioCueService(),
+            mediaAssetLocator = FakeMediaAssetLocator(),
             routineIdentifier = "routine-1",
         )
 
@@ -456,6 +471,7 @@ class GuidedSessionPlayerViewModelTest {
             routineRepository = FakeRoutineRepository(listOf(routine)),
             sessionLogRepository = FakeSessionLogRepository(),
             audioCueService = FakeAudioCueService(),
+            mediaAssetLocator = FakeMediaAssetLocator(),
             routineIdentifier = "routine-1",
         )
         val initialState = viewModel.state.value
@@ -497,6 +513,7 @@ class GuidedSessionPlayerViewModelTest {
             routineRepository = FakeRoutineRepository(listOf(routine)),
             sessionLogRepository = FakeSessionLogRepository(),
             audioCueService = FakeAudioCueService(),
+            mediaAssetLocator = FakeMediaAssetLocator(),
             routineIdentifier = "routine-1",
         )
 
@@ -537,5 +554,95 @@ class GuidedSessionPlayerViewModelTest {
         assertTrue(viewModel.state.value.isUpNextBreak)
         assertEquals(1, viewModel.state.value.currentExerciseIndex)
         assertEquals(1, viewModel.state.value.currentSet)
+    }
+
+    @Test
+    fun loadingRoutineResolvesBundledVideoPathsAndLeavesMissingOnesNullForAnimationFallback() {
+        val fakeLocator = FakeMediaAssetLocator(
+            videoPathByMediaKey = mapOf(
+                ExerciseMediaKeys.BIRD_DOG to "asset:///videos/${ExerciseMediaKeys.BIRD_DOG}.mp4",
+            ),
+        )
+        val viewModel = GuidedSessionPlayerViewModel(
+            routineRepository = FakeRoutineRepository(listOf(samplePersistedRoutine())),
+            sessionLogRepository = FakeSessionLogRepository(),
+            audioCueService = FakeAudioCueService(),
+            mediaAssetLocator = fakeLocator,
+            routineIdentifier = "routine-1",
+        )
+
+        assertEquals(
+            "asset:///videos/${ExerciseMediaKeys.BIRD_DOG}.mp4",
+            viewModel.state.value.currentExerciseVideoPath,
+        )
+
+        // Advance to second exercise (Glute Bridge) which has no bundled video -> null fallback
+        viewModel.onIntent(GuidedSessionPlayerIntent.NextExercise)
+        assertNull(viewModel.state.value.currentExerciseVideoPath)
+        assertEquals(
+            listOf(ExerciseMediaKeys.BIRD_DOG, ExerciseMediaKeys.GLUTE_BRIDGE),
+            fakeLocator.requestedMediaKeys,
+        )
+    }
+
+    @Test
+    fun exitingSessionEarlyReleasesAudioCueServiceOnViewModelClear() {
+        val fakeAudio = FakeAudioCueService()
+        val store = ViewModelStore()
+        val viewModel = createStoredViewModel(store) {
+            GuidedSessionPlayerViewModel(
+                routineRepository = FakeRoutineRepository(listOf(samplePersistedRoutine())),
+                sessionLogRepository = FakeSessionLogRepository(),
+                audioCueService = fakeAudio,
+                mediaAssetLocator = FakeMediaAssetLocator(),
+                routineIdentifier = "routine-1",
+            )
+        }
+
+        viewModel.onIntent(GuidedSessionPlayerIntent.ExitSession)
+        assertFalse(fakeAudio.isReleased)
+
+        store.clear()
+        assertTrue(fakeAudio.isReleased)
+    }
+
+    @Test
+    fun completingSessionPreservesSessionCompleteChimeWhenViewModelClears() {
+        val fakeAudio = FakeAudioCueService()
+        val store = ViewModelStore()
+        val singleExerciseRoutine = samplePersistedRoutine(
+            exercises = listOf(unilateralSecondDetail(targetRepetitions = 1, sets = 1)),
+        )
+        val viewModel = createStoredViewModel(store) {
+            GuidedSessionPlayerViewModel(
+                routineRepository = FakeRoutineRepository(listOf(singleExerciseRoutine)),
+                sessionLogRepository = FakeSessionLogRepository(),
+                audioCueService = fakeAudio,
+                mediaAssetLocator = FakeMediaAssetLocator(),
+                routineIdentifier = "routine-1",
+            )
+        }
+
+        viewModel.onIntent(GuidedSessionPlayerIntent.SkipBreak)
+        viewModel.onIntent(GuidedSessionPlayerIntent.CompleteRepetitionCycle)
+        assertEquals(listOf(AudioCueKeys.SESSION_COMPLETE), fakeAudio.playedCueKeys)
+
+        store.clear()
+        assertFalse(fakeAudio.isReleased)
+    }
+
+    private fun createStoredViewModel(
+        store: ViewModelStore,
+        factory: () -> GuidedSessionPlayerViewModel,
+    ): GuidedSessionPlayerViewModel {
+        val provider = ViewModelProvider.create(
+            store = store,
+            factory = object : ViewModelProvider.Factory {
+                @Suppress("UNCHECKED_CAST")
+                override fun <T : ViewModel> create(modelClass: KClass<T>, extras: CreationExtras): T =
+                    factory() as T
+            },
+        )
+        return provider[GuidedSessionPlayerViewModel::class]
     }
 }

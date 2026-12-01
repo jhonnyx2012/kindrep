@@ -224,11 +224,11 @@ fun KindrepNavigationHost(
         composable<KindrepDestination.GuidedSessionPlayer> { backStackEntry ->
             val destination = backStackEntry.toRoute<KindrepDestination.GuidedSessionPlayer>()
             PreferLandscapeOrientationEffect()
-            KeepScreenAwakeEffect(enabled = true)
             val playerViewModel: GuidedSessionPlayerViewModel = koinViewModel(
                 parameters = { parametersOf(destination.routineIdentifier) },
             )
             val playerState by playerViewModel.state.collectAsStateWithLifecycle()
+            KeepScreenAwakeEffect(enabled = playerState.loadError == null)
 
             LaunchedEffect(playerViewModel) {
                 playerViewModel.effects.collect { effect ->

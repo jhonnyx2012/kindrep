@@ -70,6 +70,7 @@ import com.jhonnyb.kindrep.generated.resources.player_error_go_back_action
 import com.jhonnyb.kindrep.generated.resources.player_error_not_found_body
 import com.jhonnyb.kindrep.generated.resources.player_error_not_found_title
 import com.jhonnyb.kindrep.generated.resources.player_up_next_badge
+import com.jhonnyb.kindrep.platform.LoopingExerciseVideo
 import com.jhonnyb.kindrep.presentation.player.GuidedPlayerMode
 import com.jhonnyb.kindrep.presentation.player.GuidedSessionLoadError
 import com.jhonnyb.kindrep.presentation.player.GuidedSessionPlayerIntent
@@ -205,6 +206,9 @@ fun GuidedSessionPlayerScreen(
 
     val stageTapInteraction = remember { MutableInteractionSource() }
 
+    val isVisualPlaying = (state.mode == GuidedPlayerMode.ACTIVE && !state.isPaused && !state.isInfoSheetVisible) ||
+        state.mode == GuidedPlayerMode.BREAK
+
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -219,6 +223,8 @@ fun GuidedSessionPlayerScreen(
         MorphingAnimationStageContainer(
             isBreakMode = state.isUpNextBreak,
             mediaKey = activeExercise.mediaKey,
+            localVideoPath = state.currentExerciseVideoPath,
+            isVisualPlaying = isVisualPlaying,
             peakHoldRatio = activeExercise.peakHoldRatio,
             activeSide = state.currentSide,
             cycleProgressProvider = { cycleProgressState.floatValue },
@@ -305,6 +311,8 @@ fun GuidedSessionPlayerScreen(
 private fun MorphingAnimationStageContainer(
     isBreakMode: Boolean,
     mediaKey: String,
+    localVideoPath: String?,
+    isVisualPlaying: Boolean,
     peakHoldRatio: Float,
     activeSide: ExerciseSide,
     cycleProgressProvider: () -> Float,
@@ -349,13 +357,21 @@ private fun MorphingAnimationStageContainer(
                     bottom = bottomFigurePadding,
                 ),
         ) {
-            ExerciseAnimationStage(
-                mediaKey = mediaKey,
-                peakHoldRatio = peakHoldRatio,
-                activeSide = activeSide,
-                cycleProgressProvider = cycleProgressProvider,
-                modifier = Modifier.fillMaxSize(),
-            )
+            if (localVideoPath != null) {
+                LoopingExerciseVideo(
+                    videoPath = localVideoPath,
+                    isPlaying = isVisualPlaying,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            } else {
+                ExerciseAnimationStage(
+                    mediaKey = mediaKey,
+                    peakHoldRatio = peakHoldRatio,
+                    activeSide = activeSide,
+                    cycleProgressProvider = cycleProgressProvider,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
         }
     }
 }

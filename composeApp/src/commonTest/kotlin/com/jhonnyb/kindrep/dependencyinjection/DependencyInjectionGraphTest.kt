@@ -7,7 +7,9 @@ import com.jhonnyb.kindrep.domain.repository.SessionLogRepository
 import com.jhonnyb.kindrep.domain.repository.UserPreferencesRepository
 import com.jhonnyb.kindrep.domain.service.AudioCueService
 import com.jhonnyb.kindrep.domain.service.MediaAssetLocator
+import com.jhonnyb.kindrep.fakes.FakeAudioCueService
 import com.jhonnyb.kindrep.fakes.FakeExerciseCatalogRepository
+import com.jhonnyb.kindrep.fakes.FakeMediaAssetLocator
 import com.jhonnyb.kindrep.fakes.FakeRoutineRepository
 import com.jhonnyb.kindrep.fakes.FakeSessionLogRepository
 import com.jhonnyb.kindrep.fakes.FakeUserPreferencesRepository
@@ -48,6 +50,8 @@ class DependencyInjectionGraphTest {
     @Test
     fun applicationModuleResolvesDomainContractsAndPresentationViewModels() {
         val testDataModule = module {
+            single<AudioCueService> { FakeAudioCueService() }
+            single<MediaAssetLocator> { FakeMediaAssetLocator() }
             single<UserPreferencesRepository> { FakeUserPreferencesRepository() }
             single<ExerciseCatalogRepository> { FakeExerciseCatalogRepository() }
             single<RoutineRepository> { FakeRoutineRepository() }

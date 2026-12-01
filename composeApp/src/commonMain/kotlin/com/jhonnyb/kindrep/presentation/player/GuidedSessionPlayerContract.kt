@@ -20,6 +20,7 @@ enum class GuidedSessionLoadError {
 data class GuidedSessionPlayerState(
     val routineName: String = "",
     val exercises: List<GuidedExerciseItem> = emptyList(),
+    val localVideoPathByMediaKey: Map<String, String> = emptyMap(),
     val isLoading: Boolean = false,
     val loadError: GuidedSessionLoadError? = null,
     val currentExerciseIndex: Int = 0,
@@ -47,6 +48,9 @@ data class GuidedSessionPlayerState(
 
     val currentExercise: GuidedExerciseItem
         get() = exercises[currentExerciseIndex.coerceIn(0, exercises.lastIndex)]
+
+    val currentExerciseVideoPath: String?
+        get() = currentExerciseOrNull?.let { localVideoPathByMediaKey[it.mediaKey] }
 
     val totalExercises: Int
         get() = exercises.size

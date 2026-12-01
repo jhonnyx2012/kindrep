@@ -72,6 +72,8 @@ kotlin {
 
         androidMain.dependencies {
             implementation(libs.androidx.activity.compose)
+            implementation(libs.androidx.media3.exoplayer)
+            implementation(libs.androidx.media3.ui)
             implementation(project.dependencies.platform(libs.koin.bom))
             implementation(libs.koin.android)
         }
