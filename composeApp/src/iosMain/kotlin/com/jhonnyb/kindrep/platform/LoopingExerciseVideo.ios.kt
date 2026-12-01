@@ -13,7 +13,6 @@ import com.jhonnyb.kindrep.ui.theme.LocalKindrepPalette
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.readValue
 import platform.AVFoundation.AVLayerVideoGravityResizeAspect
-import platform.AVFoundation.AVPlayerActionAtItemEndNone
 import platform.AVFoundation.AVPlayerItem
 import platform.AVFoundation.AVPlayerLayer
 import platform.AVFoundation.AVPlayerLooper
@@ -41,7 +40,6 @@ actual fun LoopingExerciseVideo(
     val playerSession = remember(videoPath) {
         val queuePlayer = AVQueuePlayer().apply {
             muted = true
-            actionAtItemEnd = AVPlayerActionAtItemEndNone
         }
         val fileUrl = NSURL.fileURLWithPath(videoPath)
         val templateItem = AVPlayerItem(uRL = fileUrl)

@@ -7,6 +7,7 @@ import platform.UIKit.UIInterfaceOrientationMaskLandscape
 import platform.UIKit.UIWindow
 import platform.UIKit.UIWindowScene
 import platform.UIKit.UIWindowSceneGeometryPreferencesIOS
+import platform.UIKit.setNeedsUpdateOfSupportedInterfaceOrientations
 
 object IosOrientationController {
     var supportedInterfaceOrientations: UIInterfaceOrientationMask =
