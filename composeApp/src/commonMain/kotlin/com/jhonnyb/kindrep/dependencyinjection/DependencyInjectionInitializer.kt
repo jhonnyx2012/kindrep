@@ -7,6 +7,7 @@ import com.jhonnyb.kindrep.platform.ComposeResourceExerciseCatalogJsonSource
 import com.jhonnyb.kindrep.platform.createPlatformAudioCueService
 import com.jhonnyb.kindrep.platform.createPlatformMediaAssetLocator
 import com.jhonnyb.kindrep.presentation.player.GuidedSessionPlayerViewModel
+import com.jhonnyb.kindrep.presentation.routines.RoutinesViewModel
 import com.jhonnyb.kindrep.presentation.shell.ApplicationShellViewModel
 import org.koin.core.KoinApplication
 import org.koin.core.context.startKoin
@@ -19,6 +20,7 @@ val applicationModule = module {
     single<AudioCueService> { createPlatformAudioCueService() }
     single<MediaAssetLocator> { createPlatformMediaAssetLocator() }
     viewModel { ApplicationShellViewModel(get(), get(), get()) }
+    viewModel { RoutinesViewModel(routineRepository = get()) }
     viewModel { GuidedSessionPlayerViewModel(audioCueService = get()) }
 }
 

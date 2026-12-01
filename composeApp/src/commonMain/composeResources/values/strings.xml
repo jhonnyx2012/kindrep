@@ -306,8 +306,15 @@
 
     <!-- Routines, Progress & Secondary Destinations -->
     <string name="routines_title">Routines</string>
-    <string name="routines_subtitle">Manage all practitioner-prescribed plans (Week 2).</string>
-    <string name="routines_create_action">+ Create Routine</string>
+    <string name="routines_subtitle">Your practitioner-prescribed plans</string>
+    <string name="routines_new_action">+ New</string>
+    <string name="routines_daily_frequency_badge">%1$d× / day</string>
+    <string name="routines_edit_action">Edit</string>
+    <string name="routines_exercise_preview_overflow">%1$s · +%2$d</string>
+    <string name="routines_empty_exercises_note">No exercises added yet</string>
+    <string name="routines_empty_title">No routines yet</string>
+    <string name="routines_empty_subtitle">Add the exercises your practitioner prescribed to build your first recovery plan.</string>
+    <string name="routines_empty_create_action">+ Create First Routine</string>
     <string name="progress_title">Progress</string>
     <string name="progress_subtitle">Consistency calendar and 14-day pain trend (Week 3).</string>
     <string name="routine_editor_new_title">New Routine</string>
@@ -319,4 +326,6 @@
 
     <!-- Reusable Routine Strings -->
     <string name="routine_metadata_summary">%1$d exercises · ~%2$d min · %3$ds breaks</string>
+    <string name="routine_metadata_summary_single">1 exercise · ~%1$d min · %2$ds breaks</string>
+    <string name="routine_metadata_summary_empty">0 exercises · %1$ds breaks</string>
 </resources>

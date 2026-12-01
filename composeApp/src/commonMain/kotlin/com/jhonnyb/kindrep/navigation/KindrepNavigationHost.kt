@@ -16,13 +16,12 @@ import com.jhonnyb.kindrep.generated.resources.progress_title
 import com.jhonnyb.kindrep.generated.resources.routine_editor_edit_title
 import com.jhonnyb.kindrep.generated.resources.routine_editor_new_title
 import com.jhonnyb.kindrep.generated.resources.routine_editor_subtitle
-import com.jhonnyb.kindrep.generated.resources.routines_create_action
-import com.jhonnyb.kindrep.generated.resources.routines_subtitle
-import com.jhonnyb.kindrep.generated.resources.routines_title
 import com.jhonnyb.kindrep.platform.KeepScreenAwakeEffect
 import com.jhonnyb.kindrep.platform.PreferLandscapeOrientationEffect
 import com.jhonnyb.kindrep.presentation.player.GuidedSessionPlayerEffect
 import com.jhonnyb.kindrep.presentation.player.GuidedSessionPlayerViewModel
+import com.jhonnyb.kindrep.presentation.routines.RoutinesEffect
+import com.jhonnyb.kindrep.presentation.routines.RoutinesViewModel
 import com.jhonnyb.kindrep.presentation.shell.ApplicationShellIntent
 import com.jhonnyb.kindrep.presentation.shell.ApplicationShellState
 import com.jhonnyb.kindrep.ui.components.MainNavigationScaffold
@@ -30,6 +29,7 @@ import com.jhonnyb.kindrep.ui.screens.checkin.PostSessionCheckInScreen
 import com.jhonnyb.kindrep.ui.screens.placeholder.UpcomingDetailScreen
 import com.jhonnyb.kindrep.ui.screens.placeholder.UpcomingTabScreen
 import com.jhonnyb.kindrep.ui.screens.player.GuidedSessionPlayerScreen
+import com.jhonnyb.kindrep.ui.screens.routines.RoutinesScreen
 import com.jhonnyb.kindrep.ui.screens.today.TodayHomeScreen
 import com.jhonnyb.kindrep.ui.screens.welcome.WelcomeDisclaimerScreen
 import org.jetbrains.compose.resources.stringResource
@@ -78,21 +78,42 @@ fun KindrepNavigationHost(
         }
 
         composable<KindrepDestination.Routines> {
+            val routinesViewModel: RoutinesViewModel = koinViewModel()
+            val routinesState by routinesViewModel.state.collectAsStateWithLifecycle()
+
+            LaunchedEffect(routinesViewModel) {
+                routinesViewModel.effects.collect { effect ->
+                    when (effect) {
+                        RoutinesEffect.NavigateToCreateRoutine -> {
+                            navigationController.navigate(
+                                KindrepDestination.RoutineEditor(routineIdentifier = null),
+                            )
+                        }
+
+                        is RoutinesEffect.NavigateToEditRoutine -> {
+                            navigationController.navigate(
+                                KindrepDestination.RoutineEditor(routineIdentifier = effect.routineId),
+                            )
+                        }
+
+                        is RoutinesEffect.NavigateToGuidedSession -> {
+                            onShellIntent(
+                                ApplicationShellIntent.StartSession(routineIdentifier = effect.routineId),
+                            )
+                        }
+                    }
+                }
+            }
+
             MainNavigationScaffold(
                 selectedDestination = TopLevelDestination.ROUTINES,
                 onSelectDestination = { destination ->
                     onShellIntent(ApplicationShellIntent.SelectTopLevelDestination(destination))
                 },
             ) {
-                UpcomingTabScreen(
-                    title = stringResource(Res.string.routines_title),
-                    subtitle = stringResource(Res.string.routines_subtitle),
-                    primaryActionLabel = stringResource(Res.string.routines_create_action),
-                    onPrimaryAction = {
-                        navigationController.navigate(
-                            KindrepDestination.RoutineEditor(routineIdentifier = null),
-                        )
-                    },
+                RoutinesScreen(
+                    state = routinesState,
+                    onIntent = routinesViewModel::onIntent,
                 )
             }
         }

@@ -2,12 +2,15 @@ package com.jhonnyb.kindrep.dependencyinjection
 
 import com.jhonnyb.kindrep.data.seed.ExerciseCatalogJsonSource
 import com.jhonnyb.kindrep.domain.repository.ExerciseCatalogRepository
+import com.jhonnyb.kindrep.domain.repository.RoutineRepository
 import com.jhonnyb.kindrep.domain.repository.UserPreferencesRepository
 import com.jhonnyb.kindrep.domain.service.AudioCueService
 import com.jhonnyb.kindrep.domain.service.MediaAssetLocator
 import com.jhonnyb.kindrep.fakes.FakeExerciseCatalogRepository
+import com.jhonnyb.kindrep.fakes.FakeRoutineRepository
 import com.jhonnyb.kindrep.fakes.FakeUserPreferencesRepository
 import com.jhonnyb.kindrep.presentation.player.GuidedSessionPlayerViewModel
+import com.jhonnyb.kindrep.presentation.routines.RoutinesViewModel
 import com.jhonnyb.kindrep.presentation.shell.ApplicationShellViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -41,6 +44,7 @@ class DependencyInjectionGraphTest {
         val testDataModule = module {
             single<UserPreferencesRepository> { FakeUserPreferencesRepository() }
             single<ExerciseCatalogRepository> { FakeExerciseCatalogRepository() }
+            single<RoutineRepository> { FakeRoutineRepository() }
         }
         val koin = startKoin {
             modules(testDataModule, applicationModule)
@@ -49,9 +53,11 @@ class DependencyInjectionGraphTest {
         assertNotNull(koin.get<ExerciseCatalogJsonSource>())
         assertNotNull(koin.get<UserPreferencesRepository>())
         assertNotNull(koin.get<ExerciseCatalogRepository>())
+        assertNotNull(koin.get<RoutineRepository>())
         assertNotNull(koin.get<AudioCueService>())
         assertNotNull(koin.get<MediaAssetLocator>())
         assertNotNull(koin.get<ApplicationShellViewModel>())
+        assertNotNull(koin.get<RoutinesViewModel>())
         assertNotNull(koin.get<GuidedSessionPlayerViewModel>())
     }
 }

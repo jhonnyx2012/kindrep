@@ -14,9 +14,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.jhonnyb.kindrep.generated.resources.Res
-import com.jhonnyb.kindrep.generated.resources.routines_create_action
-import com.jhonnyb.kindrep.generated.resources.routines_subtitle
-import com.jhonnyb.kindrep.generated.resources.routines_title
+import com.jhonnyb.kindrep.generated.resources.progress_subtitle
+import com.jhonnyb.kindrep.generated.resources.progress_title
 import com.jhonnyb.kindrep.navigation.TopLevelDestination
 import com.jhonnyb.kindrep.ui.components.MainNavigationScaffold
 import com.jhonnyb.kindrep.ui.components.ResponsiveScrollableColumn
@@ -74,14 +73,12 @@ fun UpcomingTabScreen(
 private fun UpcomingTabScreenPreview() {
     KindrepTheme {
         MainNavigationScaffold(
-            selectedDestination = TopLevelDestination.ROUTINES,
+            selectedDestination = TopLevelDestination.PROGRESS,
             onSelectDestination = {},
         ) {
             UpcomingTabScreen(
-                title = stringResource(Res.string.routines_title),
-                subtitle = stringResource(Res.string.routines_subtitle),
-                primaryActionLabel = stringResource(Res.string.routines_create_action),
-                onPrimaryAction = {},
+                title = stringResource(Res.string.progress_title),
+                subtitle = stringResource(Res.string.progress_subtitle),
             )
         }
     }
