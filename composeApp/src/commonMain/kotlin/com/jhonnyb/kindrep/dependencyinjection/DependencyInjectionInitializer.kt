@@ -11,6 +11,7 @@ import com.jhonnyb.kindrep.presentation.picker.ExerciseLibraryPickerViewModel
 import com.jhonnyb.kindrep.presentation.player.GuidedSessionPlayerViewModel
 import com.jhonnyb.kindrep.presentation.routines.RoutinesViewModel
 import com.jhonnyb.kindrep.presentation.shell.ApplicationShellViewModel
+import com.jhonnyb.kindrep.presentation.today.TodayViewModel
 import org.koin.core.KoinApplication
 import org.koin.core.context.startKoin
 import org.koin.core.module.dsl.viewModel
@@ -22,6 +23,7 @@ val applicationModule = module {
     single<AudioCueService> { createPlatformAudioCueService() }
     single<MediaAssetLocator> { createPlatformMediaAssetLocator() }
     viewModel { ApplicationShellViewModel(get(), get(), get()) }
+    viewModel { TodayViewModel(routineRepository = get(), sessionLogRepository = get()) }
     viewModel { RoutinesViewModel(routineRepository = get()) }
     viewModel { parameters ->
         RoutineEditorViewModel(

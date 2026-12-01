@@ -6,6 +6,12 @@ enum class FeelingTag {
     GOOD,
 }
 
+enum class WeekDayStatus {
+    COMPLETED,
+    TODAY,
+    INCOMPLETE,
+}
+
 data class SessionLog(
     val id: String,
     val routineId: String,
@@ -42,6 +48,38 @@ data class SessionLog(
         const val MINIMUM_PAIN_SCORE: Int = 1
         const val MAXIMUM_PAIN_SCORE: Int = 5
         const val HIGH_PAIN_THRESHOLD: Int = 4
+        const val DAYS_IN_WEEK: Int = 7
+
+        fun calculateCurrentStreakDays(
+            completedEpochDays: Set<Long>,
+            todayEpochDay: Long,
+        ): Int {
+            val anchorDay = when {
+                todayEpochDay in completedEpochDays -> todayEpochDay
+                (todayEpochDay - 1L) in completedEpochDays -> todayEpochDay - 1L
+                else -> return 0
+            }
+            return generateSequence(anchorDay) { day -> day - 1L }
+                .takeWhile { day -> day in completedEpochDays }
+                .count()
+        }
+
+        fun buildCurrentWeekStatuses(
+            completedEpochDays: Set<Long>,
+            todayEpochDay: Long,
+            todayDayOfWeekIndex: Int,
+        ): List<WeekDayStatus> {
+            val clampedTodayIndex = todayDayOfWeekIndex.coerceIn(0, DAYS_IN_WEEK - 1)
+            val mondayEpochDay = todayEpochDay - clampedTodayIndex.toLong()
+            return (0 until DAYS_IN_WEEK).map { dayIndex ->
+                val dayEpoch = mondayEpochDay + dayIndex.toLong()
+                when {
+                    dayIndex == clampedTodayIndex -> WeekDayStatus.TODAY
+                    dayEpoch in completedEpochDays -> WeekDayStatus.COMPLETED
+                    else -> WeekDayStatus.INCOMPLETE
+                }
+            }
+        }
     }
 }
 

@@ -18,6 +18,15 @@ data class RoutineOverview(
     val dailyProgressBadge: String
         get() = "$completedSessionsToday / $dailyTargetSessions"
 
+    val isGoalMetToday: Boolean
+        get() = dailyTargetSessions > 0 && completedSessionsToday >= dailyTargetSessions
+
+    val remainingSessionsToday: Int
+        get() = (dailyTargetSessions - completedSessionsToday).coerceAtLeast(0)
+
+    val canStartSession: Boolean
+        get() = exercises.isNotEmpty()
+
     companion object {
         const val MAXIMUM_VISIBLE_EXERCISES: Int = 4
 

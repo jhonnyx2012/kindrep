@@ -1,6 +1,7 @@
 package com.jhonnyb.kindrep.domain.model
 
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
@@ -32,6 +33,48 @@ class SessionLogModelsTest {
         assertFailsWith<IllegalArgumentException> { createSessionLog(totalDurationSeconds = -1) }
         assertFailsWith<IllegalArgumentException> { createSessionLog(completedExercises = -1) }
         assertFailsWith<IllegalArgumentException> { createSessionLog(totalExercises = -1) }
+    }
+
+    @Test
+    fun streakCalculationHandlesEmptyTodayYesterdayAndBrokenGaps() {
+        val today = 20_000L
+        assertEquals(0, SessionLog.calculateCurrentStreakDays(emptySet(), today))
+        assertEquals(1, SessionLog.calculateCurrentStreakDays(setOf(today), today))
+        assertEquals(
+            3,
+            SessionLog.calculateCurrentStreakDays(setOf(today, today - 1L, today - 2L, today - 4L), today),
+        )
+        assertEquals(
+            2,
+            SessionLog.calculateCurrentStreakDays(setOf(today - 1L, today - 2L), today),
+        )
+        assertEquals(
+            0,
+            SessionLog.calculateCurrentStreakDays(setOf(today - 2L, today - 3L), today),
+        )
+    }
+
+    @Test
+    fun weeklyConsistencyMarksPastCompletedTodayAndRemainingDays() {
+        val fridayEpochDay = 20_004L
+        val statuses = SessionLog.buildCurrentWeekStatuses(
+            completedEpochDays = setOf(20_000L, 20_001L, 20_003L, fridayEpochDay),
+            todayEpochDay = fridayEpochDay,
+            todayDayOfWeekIndex = 4, // Friday (Mon = 0)
+        )
+
+        assertEquals(
+            listOf(
+                WeekDayStatus.COMPLETED, // Mon
+                WeekDayStatus.COMPLETED, // Tue
+                WeekDayStatus.INCOMPLETE, // Wed
+                WeekDayStatus.COMPLETED, // Thu
+                WeekDayStatus.TODAY, // Fri
+                WeekDayStatus.INCOMPLETE, // Sat
+                WeekDayStatus.INCOMPLETE, // Sun
+            ),
+            statuses,
+        )
     }
 
     private fun createSessionLog(

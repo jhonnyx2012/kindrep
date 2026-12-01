@@ -21,9 +21,24 @@
     <string name="today_streak_badge">%1$d-day streak</string>
     <string name="today_safety_button_label">i</string>
     <string name="today_companion_title">1 more session for today</string>
+    <string name="today_companion_title_plural">%1$d more sessions for today</string>
     <string name="today_companion_subtitle">Steady beats intense. Listen to your body.</string>
+    <string name="today_companion_all_done_title">All done for today!</string>
+    <string name="today_companion_all_done_subtitle">Great consistency. Rest up and recover well.</string>
     <string name="today_hidden_exercises_more">+ %1$d more exercise(s)...</string>
     <string name="today_start_session">▶  Start Session</string>
+    <string name="today_completed_badge">✓ %1$s</string>
+    <string name="today_completed_repeat_action">✓  Completed · Repeat</string>
+    <string name="today_empty_title">Ready when you are</string>
+    <string name="today_empty_subtitle">Add the recovery exercises your practitioner prescribed to build your daily habit.</string>
+    <string name="today_empty_build_action">+  Build My First Routine</string>
+    <string name="weekday_monday_short">M</string>
+    <string name="weekday_tuesday_short">T</string>
+    <string name="weekday_wednesday_short">W</string>
+    <string name="weekday_thursday_short">T</string>
+    <string name="weekday_friday_short">F</string>
+    <string name="weekday_saturday_short">S</string>
+    <string name="weekday_sunday_short">S</string>
 
     <!-- Safety & About Dialog -->
     <string name="safety_dialog_title">Safety &amp; About Kindrep</string>

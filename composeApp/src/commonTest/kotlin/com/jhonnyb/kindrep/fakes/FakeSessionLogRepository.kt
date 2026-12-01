@@ -1,0 +1,61 @@
+package com.jhonnyb.kindrep.fakes
+
+import com.jhonnyb.kindrep.domain.model.FeelingTag
+import com.jhonnyb.kindrep.domain.model.SessionExerciseLog
+import com.jhonnyb.kindrep.domain.model.SessionLog
+import com.jhonnyb.kindrep.domain.repository.SessionLogRepository
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.map
+
+class FakeSessionLogRepository(
+    initialSessions: List<SessionLog> = emptyList(),
+) : SessionLogRepository {
+
+    private val sessionsFlow = MutableStateFlow(initialSessions)
+
+    fun setSessions(sessions: List<SessionLog>) {
+        sessionsFlow.value = sessions
+    }
+
+    override fun getRecentSessions(limit: Int): Flow<List<SessionLog>> =
+        sessionsFlow.map { sessions ->
+            sessions.sortedByDescending { it.completedAtEpochMilliseconds }.take(limit)
+        }
+
+    override fun getSessionsForRoutine(routineId: String): Flow<List<SessionLog>> =
+        sessionsFlow.map { sessions ->
+            sessions
+                .filter { it.routineId == routineId }
+                .sortedByDescending { it.completedAtEpochMilliseconds }
+        }
+
+    override fun getSessionsSince(startEpochMilliseconds: Long): Flow<List<SessionLog>> =
+        sessionsFlow.map { sessions ->
+            sessions
+                .filter { it.completedAtEpochMilliseconds >= startEpochMilliseconds }
+                .sortedByDescending { it.completedAtEpochMilliseconds }
+        }
+
+    override suspend fun recordSession(
+        sessionLog: SessionLog,
+        exerciseLogs: List<SessionExerciseLog>,
+    ) {
+        sessionsFlow.value = sessionsFlow.value + sessionLog
+    }
+
+    override suspend fun updateCheckIn(
+        sessionLogId: String,
+        painScore: Int?,
+        feelingTag: FeelingTag?,
+        notes: String?,
+    ) {
+        sessionsFlow.value = sessionsFlow.value.map { session ->
+            if (session.id == sessionLogId) {
+                session.copy(painScore = painScore, feelingTag = feelingTag, notes = notes)
+            } else {
+                session
+            }
+        }
+    }
+}

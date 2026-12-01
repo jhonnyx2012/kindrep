@@ -24,6 +24,8 @@ import com.jhonnyb.kindrep.presentation.routines.RoutinesEffect
 import com.jhonnyb.kindrep.presentation.routines.RoutinesViewModel
 import com.jhonnyb.kindrep.presentation.shell.ApplicationShellIntent
 import com.jhonnyb.kindrep.presentation.shell.ApplicationShellState
+import com.jhonnyb.kindrep.presentation.today.TodayEffect
+import com.jhonnyb.kindrep.presentation.today.TodayViewModel
 import com.jhonnyb.kindrep.ui.components.MainNavigationScaffold
 import com.jhonnyb.kindrep.ui.screens.checkin.PostSessionCheckInScreen
 import com.jhonnyb.kindrep.ui.screens.editor.RoutineEditorScreen
@@ -61,6 +63,31 @@ fun KindrepNavigationHost(
         }
 
         composable<KindrepDestination.Today> {
+            val todayViewModel: TodayViewModel = koinViewModel()
+            val todayState by todayViewModel.state.collectAsStateWithLifecycle()
+
+            LaunchedEffect(todayViewModel) {
+                todayViewModel.effects.collect { effect ->
+                    when (effect) {
+                        is TodayEffect.NavigateToGuidedSession -> {
+                            onShellIntent(
+                                ApplicationShellIntent.StartSession(routineIdentifier = effect.routineId),
+                            )
+                        }
+
+                        TodayEffect.NavigateToCreateRoutine -> {
+                            navigationController.navigate(
+                                KindrepDestination.RoutineEditor(routineIdentifier = null),
+                            )
+                        }
+
+                        TodayEffect.OpenSafetyNotice -> {
+                            onShellIntent(ApplicationShellIntent.OpenSafetyDialog)
+                        }
+                    }
+                }
+            }
+
             MainNavigationScaffold(
                 selectedDestination = TopLevelDestination.TODAY,
                 onSelectDestination = { destination ->
@@ -68,14 +95,8 @@ fun KindrepNavigationHost(
                 },
             ) {
                 TodayHomeScreen(
-                    streakDayCount = shellState.streakDayCount,
-                    routine = shellState.activeRoutine,
-                    onOpenSafetyNotice = {
-                        onShellIntent(ApplicationShellIntent.OpenSafetyDialog)
-                    },
-                    onStartSession = { routineIdentifier ->
-                        onShellIntent(ApplicationShellIntent.StartSession(routineIdentifier))
-                    },
+                    state = todayState,
+                    onIntent = todayViewModel::onIntent,
                 )
             }
         }

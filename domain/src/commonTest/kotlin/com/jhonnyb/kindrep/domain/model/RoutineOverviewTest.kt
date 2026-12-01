@@ -2,6 +2,8 @@ package com.jhonnyb.kindrep.domain.model
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class RoutineOverviewTest {
 
@@ -44,6 +46,27 @@ class RoutineOverviewTest {
         )
 
         assertEquals("0 / 3", untouchedMorningPlan.dailyProgressBadge)
+        assertFalse(untouchedMorningPlan.isGoalMetToday)
+        assertEquals(3, untouchedMorningPlan.remainingSessionsToday)
+        assertTrue(untouchedMorningPlan.canStartSession)
+    }
+
+    @Test
+    fun goalMetTodayClampsRemainingSessionsToZeroAndAllowsRepeat() {
+        val completedPlan = createRoutineWithExerciseCount(
+            count = 2,
+            completedSessionsToday = 3,
+            dailyTargetSessions = 2,
+        )
+        val emptyPlan = createRoutineWithExerciseCount(
+            count = 0,
+            completedSessionsToday = 0,
+            dailyTargetSessions = 1,
+        )
+
+        assertTrue(completedPlan.isGoalMetToday)
+        assertEquals(0, completedPlan.remainingSessionsToday)
+        assertFalse(emptyPlan.canStartSession)
     }
 
     private fun createRoutineWithExerciseCount(

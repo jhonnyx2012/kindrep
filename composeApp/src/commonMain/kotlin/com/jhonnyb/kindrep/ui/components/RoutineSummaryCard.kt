@@ -13,18 +13,24 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.jhonnyb.kindrep.domain.model.ExerciseSummary
 import com.jhonnyb.kindrep.domain.model.RoutineOverview
 import com.jhonnyb.kindrep.generated.resources.Res
 import com.jhonnyb.kindrep.generated.resources.routine_metadata_summary
+import com.jhonnyb.kindrep.generated.resources.routine_metadata_summary_empty
+import com.jhonnyb.kindrep.generated.resources.routine_metadata_summary_single
+import com.jhonnyb.kindrep.generated.resources.today_completed_badge
+import com.jhonnyb.kindrep.generated.resources.today_completed_repeat_action
 import com.jhonnyb.kindrep.generated.resources.today_hidden_exercises_more
 import com.jhonnyb.kindrep.generated.resources.today_start_session
 import com.jhonnyb.kindrep.ui.theme.KindrepTheme
@@ -54,7 +60,9 @@ fun RoutineSummaryCard(
                 visibleExercises = routine.visibleExercises,
                 hiddenExerciseCount = routine.hiddenExerciseCount,
             )
-            StartSessionButton(
+            RoutineStartActionButton(
+                isGoalMetToday = routine.isGoalMetToday,
+                enabled = routine.canStartSession,
                 onClick = { onStartSession(routine.identifier) },
             )
         }
@@ -64,47 +72,75 @@ fun RoutineSummaryCard(
 @Composable
 private fun RoutineCardHeader(routine: RoutineOverview) {
     val palette = LocalKindrepPalette.current
+    val metadataText = when (routine.exercises.size) {
+        0 -> stringResource(
+            Res.string.routine_metadata_summary_empty,
+            routine.breakDurationSeconds,
+        )
+
+        1 -> stringResource(
+            Res.string.routine_metadata_summary_single,
+            routine.estimatedMinutes,
+            routine.breakDurationSeconds,
+        )
+
+        else -> stringResource(
+            Res.string.routine_metadata_summary,
+            routine.exercises.size,
+            routine.estimatedMinutes,
+            routine.breakDurationSeconds,
+        )
+    }
 
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(modifier = Modifier.weight(1f)) {
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .padding(end = 12.dp),
+        ) {
             Text(
                 text = routine.name,
                 style = MaterialTheme.typography.titleLarge,
                 color = palette.textPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
             Text(
-                text = stringResource(
-                    Res.string.routine_metadata_summary,
-                    routine.exercises.size,
-                    routine.estimatedMinutes,
-                    routine.breakDurationSeconds,
-                ),
+                text = metadataText,
                 style = MaterialTheme.typography.bodyMedium,
                 color = palette.textMuted,
             )
         }
-        DailyProgressBadge(progressLabel = routine.dailyProgressBadge)
+        DailyProgressBadge(routine = routine)
     }
 }
 
 @Composable
-private fun DailyProgressBadge(progressLabel: String) {
+private fun DailyProgressBadge(routine: RoutineOverview) {
     val palette = LocalKindrepPalette.current
+    val isPartialProgress = routine.completedSessionsToday > 0 && !routine.isGoalMetToday
+    val backgroundColor = if (isPartialProgress) palette.secondarySoft else palette.primarySoft
+    val contentColor = if (isPartialProgress) palette.secondary else palette.primary
+    val badgeText = if (routine.isGoalMetToday) {
+        stringResource(Res.string.today_completed_badge, routine.dailyProgressBadge)
+    } else {
+        routine.dailyProgressBadge
+    }
 
     Box(
         modifier = Modifier
             .clip(RoundedCornerShape(9.dp))
-            .background(palette.secondarySoft)
+            .background(backgroundColor)
             .padding(horizontal = 10.dp, vertical = 5.dp),
     ) {
         Text(
-            text = progressLabel,
+            text = badgeText,
             style = MaterialTheme.typography.labelMedium,
-            color = palette.secondary,
+            color = contentColor,
         )
     }
 }
@@ -142,34 +178,66 @@ private fun RoutineExercisePreviewRow(exercise: ExerciseSummary) {
             text = exercise.numberedTitle,
             style = MaterialTheme.typography.bodyLarge,
             color = palette.textPrimary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier
+                .weight(1f)
+                .padding(end = 12.dp),
         )
         Text(
             text = exercise.targetDescription,
             style = MaterialTheme.typography.bodyMedium,
             color = palette.textMuted,
+            maxLines = 1,
         )
     }
 }
 
 @Composable
-private fun StartSessionButton(onClick: () -> Unit) {
+private fun RoutineStartActionButton(
+    isGoalMetToday: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
     val palette = LocalKindrepPalette.current
 
-    Button(
-        onClick = onClick,
-        shape = RoundedCornerShape(14.dp),
-        colors = ButtonDefaults.buttonColors(
-            containerColor = palette.primary,
-            contentColor = palette.onPrimary,
-        ),
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(56.dp),
-    ) {
-        Text(
-            text = stringResource(Res.string.today_start_session),
-            style = MaterialTheme.typography.labelLarge,
-        )
+    if (isGoalMetToday) {
+        OutlinedButton(
+            onClick = onClick,
+            enabled = enabled,
+            shape = RoundedCornerShape(14.dp),
+            border = BorderStroke(1.dp, palette.primary.copy(alpha = 0.55f)),
+            colors = ButtonDefaults.outlinedButtonColors(
+                containerColor = palette.primarySoft,
+                contentColor = palette.primary,
+            ),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(56.dp),
+        ) {
+            Text(
+                text = stringResource(Res.string.today_completed_repeat_action),
+                style = MaterialTheme.typography.labelLarge,
+            )
+        }
+    } else {
+        Button(
+            onClick = onClick,
+            enabled = enabled,
+            shape = RoundedCornerShape(14.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = palette.primary,
+                contentColor = palette.onPrimary,
+            ),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(56.dp),
+        ) {
+            Text(
+                text = stringResource(Res.string.today_start_session),
+                style = MaterialTheme.typography.labelLarge,
+            )
+        }
     }
 }
 
