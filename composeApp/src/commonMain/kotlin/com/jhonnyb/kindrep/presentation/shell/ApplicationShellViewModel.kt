@@ -1,7 +1,9 @@
 package com.jhonnyb.kindrep.presentation.shell
 
 import androidx.lifecycle.ViewModel
-import com.jhonnyb.kindrep.domain.repository.OnboardingPreferencesRepository
+import androidx.lifecycle.viewModelScope
+import com.jhonnyb.kindrep.domain.repository.ExerciseCatalogRepository
+import com.jhonnyb.kindrep.domain.repository.UserPreferencesRepository
 import com.jhonnyb.kindrep.domain.service.AudioCueKeys
 import com.jhonnyb.kindrep.domain.service.AudioCueService
 import kotlinx.coroutines.channels.Channel
@@ -11,21 +13,36 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 
 class ApplicationShellViewModel(
-    private val onboardingPreferencesRepository: OnboardingPreferencesRepository,
+    private val userPreferencesRepository: UserPreferencesRepository,
+    private val exerciseCatalogRepository: ExerciseCatalogRepository,
     private val audioCueService: AudioCueService,
 ) : ViewModel() {
 
-    private val mutableState = MutableStateFlow(
-        ApplicationShellState(
-            hasAcceptedDisclaimer = onboardingPreferencesRepository.hasAcceptedDisclaimer.value,
-        ),
-    )
+    private val mutableState = MutableStateFlow(ApplicationShellState())
     val state: StateFlow<ApplicationShellState> = mutableState.asStateFlow()
 
     private val effectChannel = Channel<ApplicationShellEffect>(capacity = Channel.BUFFERED)
     val effects: Flow<ApplicationShellEffect> = effectChannel.receiveAsFlow()
+
+    init {
+        viewModelScope.launch {
+            exerciseCatalogRepository.seedCatalogIfNeeded()
+        }
+        viewModelScope.launch {
+            userPreferencesRepository.preferences.collect { preferences ->
+                mutableState.update { currentState ->
+                    currentState.copy(
+                        isPreferencesLoaded = true,
+                        hasAcceptedDisclaimer = preferences.hasAcceptedDisclaimer,
+                        themePreference = preferences.themePreference,
+                    )
+                }
+            }
+        }
+    }
 
     fun onIntent(intent: ApplicationShellIntent) {
         when (intent) {
@@ -38,9 +55,14 @@ class ApplicationShellViewModel(
     }
 
     private fun handleAcceptDisclaimer() {
-        onboardingPreferencesRepository.recordDisclaimerAcceptance()
         mutableState.update { currentState ->
-            currentState.copy(hasAcceptedDisclaimer = true)
+            currentState.copy(
+                isPreferencesLoaded = true,
+                hasAcceptedDisclaimer = true,
+            )
+        }
+        viewModelScope.launch {
+            userPreferencesRepository.recordDisclaimerAcceptance()
         }
         effectChannel.trySend(ApplicationShellEffect.NavigateToTodayAfterOnboarding)
     }

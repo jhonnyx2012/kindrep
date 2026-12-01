@@ -1,30 +1,54 @@
 package com.jhonnyb.kindrep.dependencyinjection
 
-import com.jhonnyb.kindrep.domain.repository.OnboardingPreferencesRepository
+import com.jhonnyb.kindrep.data.seed.ExerciseCatalogJsonSource
+import com.jhonnyb.kindrep.domain.repository.ExerciseCatalogRepository
+import com.jhonnyb.kindrep.domain.repository.UserPreferencesRepository
 import com.jhonnyb.kindrep.domain.service.AudioCueService
 import com.jhonnyb.kindrep.domain.service.MediaAssetLocator
+import com.jhonnyb.kindrep.fakes.FakeExerciseCatalogRepository
+import com.jhonnyb.kindrep.fakes.FakeUserPreferencesRepository
 import com.jhonnyb.kindrep.presentation.player.GuidedSessionPlayerViewModel
 import com.jhonnyb.kindrep.presentation.shell.ApplicationShellViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
 import org.koin.core.context.startKoin
 import org.koin.core.context.stopKoin
+import org.koin.dsl.module
 import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertNotNull
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class DependencyInjectionGraphTest {
+
+    @BeforeTest
+    fun setUp() {
+        Dispatchers.setMain(UnconfinedTestDispatcher())
+    }
 
     @AfterTest
     fun tearDown() {
         stopKoin()
+        Dispatchers.resetMain()
     }
 
     @Test
     fun applicationModuleResolvesDomainContractsAndPresentationViewModels() {
+        val testDataModule = module {
+            single<UserPreferencesRepository> { FakeUserPreferencesRepository() }
+            single<ExerciseCatalogRepository> { FakeExerciseCatalogRepository() }
+        }
         val koin = startKoin {
-            modules(applicationModule)
+            modules(testDataModule, applicationModule)
         }.koin
 
-        assertNotNull(koin.get<OnboardingPreferencesRepository>())
+        assertNotNull(koin.get<ExerciseCatalogJsonSource>())
+        assertNotNull(koin.get<UserPreferencesRepository>())
+        assertNotNull(koin.get<ExerciseCatalogRepository>())
         assertNotNull(koin.get<AudioCueService>())
         assertNotNull(koin.get<MediaAssetLocator>())
         assertNotNull(koin.get<ApplicationShellViewModel>())

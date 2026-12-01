@@ -1,9 +1,9 @@
 package com.jhonnyb.kindrep.dependencyinjection
 
-import com.jhonnyb.kindrep.data.repository.InMemoryOnboardingPreferencesRepository
-import com.jhonnyb.kindrep.domain.repository.OnboardingPreferencesRepository
+import com.jhonnyb.kindrep.data.seed.ExerciseCatalogJsonSource
 import com.jhonnyb.kindrep.domain.service.AudioCueService
 import com.jhonnyb.kindrep.domain.service.MediaAssetLocator
+import com.jhonnyb.kindrep.platform.ComposeResourceExerciseCatalogJsonSource
 import com.jhonnyb.kindrep.platform.createPlatformAudioCueService
 import com.jhonnyb.kindrep.platform.createPlatformMediaAssetLocator
 import com.jhonnyb.kindrep.presentation.player.GuidedSessionPlayerViewModel
@@ -15,10 +15,10 @@ import org.koin.dsl.KoinAppDeclaration
 import org.koin.dsl.module
 
 val applicationModule = module {
-    single<OnboardingPreferencesRepository> { InMemoryOnboardingPreferencesRepository() }
+    single<ExerciseCatalogJsonSource> { ComposeResourceExerciseCatalogJsonSource() }
     single<AudioCueService> { createPlatformAudioCueService() }
     single<MediaAssetLocator> { createPlatformMediaAssetLocator() }
-    viewModel { ApplicationShellViewModel(get(), get()) }
+    viewModel { ApplicationShellViewModel(get(), get(), get()) }
     viewModel { GuidedSessionPlayerViewModel(audioCueService = get()) }
 }
 
@@ -30,7 +30,7 @@ fun initializeDependencyInjection(
     activeKoinApplication?.let { return it }
     val createdApplication = startKoin {
         applicationConfiguration()
-        modules(applicationModule)
+        modules(platformDataModule(), applicationModule)
     }
     activeKoinApplication = createdApplication
     return createdApplication

@@ -78,7 +78,7 @@ erDiagram
     EXERCISE ||--o{ SESSION_EXERCISE_LOG : "logged as"
 
     EXERCISE {
-        string identifier
+        string id
         string name
         string bodyArea
         string mediaKey
@@ -88,12 +88,12 @@ erDiagram
         int defaultRepetitions
         int defaultSets
         int defaultHoldSeconds
-        int defaultRepetitionPaceSeconds
+        float defaultRepetitionPaceSeconds
         string cuesJson
     }
 
     ROUTINE {
-        string identifier
+        string id
         string name
         int dailyTargetCount
         int breakDurationSeconds
@@ -102,34 +102,34 @@ erDiagram
     }
 
     ROUTINE_EXERCISE {
-        string identifier
-        string routineIdentifier
-        string exerciseIdentifier
+        string id
+        string routineId
+        string exerciseId
         int orderIndex
         string mode
         int targetRepetitions
         int holdSeconds
         int sets
-        string practitionerNote
+        string practitionerNote "nullable"
     }
 
     SESSION_LOG {
-        string identifier
-        string routineIdentifier
+        string id
+        string routineId
         long startedAtEpochMilliseconds
         long completedAtEpochMilliseconds
         int totalDurationSeconds
         int completedExercises
         int totalExercises
-        int painScore
-        string feelingTag
-        string notes
+        int painScore "nullable (1-5)"
+        string feelingTag "nullable"
+        string notes "nullable"
     }
 
     SESSION_EXERCISE_LOG {
-        string identifier
-        string sessionLogIdentifier
-        string exerciseIdentifier
+        string id
+        string sessionLogId
+        string exerciseId
         int completedSets
         int completedRepetitionsOrSeconds
         boolean skipped

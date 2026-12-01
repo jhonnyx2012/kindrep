@@ -32,11 +32,11 @@ Avoid unnecessary recompositions and frame drops across Android and iOS:
 3. **Zero Per-Frame Allocations in `DrawScope`:** Never allocate `Path()`, `Stroke()`, `Brush`, or collections inside `Canvas` / `drawBehind`. Allocate mutable `Path` objects once via `remember { Path() }` and call `path.reset()` inside `DrawScope`, and hoist constant `Stroke` styles to file-level `private val`s.
 4. **Derived Thresholds & Lazy List Keys:**
    - Wrap high-frequency-to-boolean derivations (e.g., `listState.firstVisibleItemIndex > 0`) in `remember { derivedStateOf { ... } }`.
-   - Every `LazyColumn` / `LazyRow` `items(...)` call **must** specify a stable `key = { it.identifier }` (and `contentType` when heterogeneous) so list updates skip unchanged rows.
+   - Every `LazyColumn` / `LazyRow` `items(...)` call **must** specify a stable `key = { it.id }` (and `contentType` when heterogeneous) so list updates skip unchanged rows.
 
 ## 4. Localization, Naming & Constants
 - **100% Localized User Interface Text:** Every visible string in `ui/` and `navigation/` must live in `composeResources/values/strings.xml` and resolve via `stringResource(Res.string.*)`. `:composeApp:verifyUiArchitecture` rejects hardcoded `Text("...")` literals.
-- **Expressive, Acronym-Free Naming & Constants:** Use spelled-out identifiers (`centerX`, `canvasWidth`, `routineIdentifier`, `navigationController`) instead of abbreviations (`cx`, `w`, `id`, `nav`). Extract repeatable keys into constant objects only when reused.
+- **Readable, Idiomatic Naming & Constants:** Prefer clear, descriptive names (`centerX`, `canvasWidth`, `routineId`, `uiState`, `navigationController`) over cryptic abbreviations (`cx`, `w`, `btn`, `cfg`). Natural, universally understood abbreviations (`id`, `ui`, `db`, `dao`, `dto`, `url`) are completely fine and idiomatic. Extract repeatable keys into constant objects only when reused.
 
 ## 5. Locked Kindrep Design System Invariants
 - **Semantic Palette (`KindrepPalette.kt`):** Read colors via `LocalKindrepPalette.current` (`WarmEarthPalette` Light / `SoftStoneD3Palette` Dark) and shapes/typography via `MaterialTheme`.

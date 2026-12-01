@@ -1,13 +1,21 @@
 package com.jhonnyb.kindrep.presentation.shell
 
-import com.jhonnyb.kindrep.data.repository.InMemoryOnboardingPreferencesRepository
+import com.jhonnyb.kindrep.domain.model.ThemePreference
+import com.jhonnyb.kindrep.domain.model.UserPreferences
 import com.jhonnyb.kindrep.domain.service.AudioCueKeys
 import com.jhonnyb.kindrep.fakes.FakeAudioCueService
+import com.jhonnyb.kindrep.fakes.FakeExerciseCatalogRepository
+import com.jhonnyb.kindrep.fakes.FakeUserPreferencesRepository
 import com.jhonnyb.kindrep.navigation.TopLevelDestination
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -16,37 +24,75 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalCoroutinesApi::class)
 class ApplicationShellViewModelTest {
 
+    private val testDispatcher = UnconfinedTestDispatcher()
+
+    @BeforeTest
+    fun setUp() {
+        Dispatchers.setMain(testDispatcher)
+    }
+
+    @AfterTest
+    fun tearDown() {
+        Dispatchers.resetMain()
+    }
+
     @Test
-    fun firstLaunchInitializesWithUnacceptedDisclaimerOnTodayDestination() {
+    fun firstLaunchLoadsUnacceptedDisclaimerSystemThemeAndSeedsCatalog() {
+        val exerciseCatalogRepository = FakeExerciseCatalogRepository()
         val viewModel = ApplicationShellViewModel(
-            onboardingPreferencesRepository = InMemoryOnboardingPreferencesRepository(),
+            userPreferencesRepository = FakeUserPreferencesRepository(),
+            exerciseCatalogRepository = exerciseCatalogRepository,
             audioCueService = FakeAudioCueService(),
         )
 
+        assertEquals(1, exerciseCatalogRepository.seedInvocationCount)
+        assertTrue(viewModel.state.value.isPreferencesLoaded)
         assertFalse(viewModel.state.value.hasAcceptedDisclaimer)
+        assertEquals(ThemePreference.SYSTEM, viewModel.state.value.themePreference)
         assertEquals(TopLevelDestination.TODAY, viewModel.state.value.selectedDestination)
         assertFalse(viewModel.state.value.isSafetyDialogVisible)
     }
 
     @Test
-    fun returningUserWithAcceptedDisclaimerSkipsWelcomeGate() {
-        val preferencesRepository = InMemoryOnboardingPreferencesRepository().apply {
-            recordDisclaimerAcceptance()
-        }
+    fun returningUserWithAcceptedDisclaimerAndDarkThemeHydratesImmediately() {
+        val preferencesRepository = FakeUserPreferencesRepository(
+            initialPreferences = UserPreferences(
+                hasAcceptedDisclaimer = true,
+                themePreference = ThemePreference.DARK,
+            ),
+        )
 
         val viewModel = ApplicationShellViewModel(
-            onboardingPreferencesRepository = preferencesRepository,
+            userPreferencesRepository = preferencesRepository,
+            exerciseCatalogRepository = FakeExerciseCatalogRepository(),
             audioCueService = FakeAudioCueService(),
         )
 
+        assertTrue(viewModel.state.value.isPreferencesLoaded)
         assertTrue(viewModel.state.value.hasAcceptedDisclaimer)
+        assertEquals(ThemePreference.DARK, viewModel.state.value.themePreference)
+    }
+
+    @Test
+    fun themePreferenceUpdatesPropagateReactivelyToShellState() = runTest {
+        val preferencesRepository = FakeUserPreferencesRepository()
+        val viewModel = ApplicationShellViewModel(
+            userPreferencesRepository = preferencesRepository,
+            exerciseCatalogRepository = FakeExerciseCatalogRepository(),
+            audioCueService = FakeAudioCueService(),
+        )
+
+        preferencesRepository.updateThemePreference(ThemePreference.LIGHT)
+
+        assertEquals(ThemePreference.LIGHT, viewModel.state.value.themePreference)
     }
 
     @Test
     fun acceptingDisclaimerPersistsChoiceAndEmitsOnboardingNavigationEffect() = runTest {
-        val preferencesRepository = InMemoryOnboardingPreferencesRepository()
+        val preferencesRepository = FakeUserPreferencesRepository()
         val viewModel = ApplicationShellViewModel(
-            onboardingPreferencesRepository = preferencesRepository,
+            userPreferencesRepository = preferencesRepository,
+            exerciseCatalogRepository = FakeExerciseCatalogRepository(),
             audioCueService = FakeAudioCueService(),
         )
         val emittedEffects = mutableListOf<ApplicationShellEffect>()
@@ -56,7 +102,7 @@ class ApplicationShellViewModelTest {
 
         viewModel.onIntent(ApplicationShellIntent.AcceptDisclaimer)
 
-        assertTrue(preferencesRepository.hasAcceptedDisclaimer.value)
+        assertTrue(preferencesRepository.currentPreferences.hasAcceptedDisclaimer)
         assertTrue(viewModel.state.value.hasAcceptedDisclaimer)
         assertEquals(
             listOf<ApplicationShellEffect>(ApplicationShellEffect.NavigateToTodayAfterOnboarding),
@@ -67,7 +113,8 @@ class ApplicationShellViewModelTest {
     @Test
     fun reselectingCurrentDestinationSuppressesDuplicateNavigationEffect() = runTest {
         val viewModel = ApplicationShellViewModel(
-            onboardingPreferencesRepository = InMemoryOnboardingPreferencesRepository(),
+            userPreferencesRepository = FakeUserPreferencesRepository(),
+            exerciseCatalogRepository = FakeExerciseCatalogRepository(),
             audioCueService = FakeAudioCueService(),
         )
         val emittedEffects = mutableListOf<ApplicationShellEffect>()
@@ -99,7 +146,8 @@ class ApplicationShellViewModelTest {
     @Test
     fun openingAndDismissingSafetyDialogUpdatesVisibilityWithoutEmittingNavigation() = runTest {
         val viewModel = ApplicationShellViewModel(
-            onboardingPreferencesRepository = InMemoryOnboardingPreferencesRepository(),
+            userPreferencesRepository = FakeUserPreferencesRepository(),
+            exerciseCatalogRepository = FakeExerciseCatalogRepository(),
             audioCueService = FakeAudioCueService(),
         )
         val emittedEffects = mutableListOf<ApplicationShellEffect>()
@@ -119,7 +167,8 @@ class ApplicationShellViewModelTest {
     fun startingSessionPlaysReadyCueAndEmitsGuidedPlayerNavigationForRoutine() = runTest {
         val audioCueService = FakeAudioCueService()
         val viewModel = ApplicationShellViewModel(
-            onboardingPreferencesRepository = InMemoryOnboardingPreferencesRepository(),
+            userPreferencesRepository = FakeUserPreferencesRepository(),
+            exerciseCatalogRepository = FakeExerciseCatalogRepository(),
             audioCueService = audioCueService,
         )
         val emittedEffects = mutableListOf<ApplicationShellEffect>()

@@ -1,0 +1,61 @@
+package com.jhonnyb.kindrep.data.repository
+
+import com.jhonnyb.kindrep.data.local.dao.SessionLogDao
+import com.jhonnyb.kindrep.data.mapper.toDomain
+import com.jhonnyb.kindrep.data.mapper.toEntity
+import com.jhonnyb.kindrep.domain.model.FeelingTag
+import com.jhonnyb.kindrep.domain.model.SessionExerciseLog
+import com.jhonnyb.kindrep.domain.model.SessionLog
+import com.jhonnyb.kindrep.domain.repository.SessionLogRepository
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+
+class RoomSessionLogRepository(
+    private val sessionLogDao: SessionLogDao,
+) : SessionLogRepository {
+
+    override fun getRecentSessions(limit: Int): Flow<List<SessionLog>> =
+        sessionLogDao.getRecentSessionsFlow(limit)
+            .map { entities -> entities.map { it.toDomain() } }
+            .distinctUntilChanged()
+
+    override fun getSessionsForRoutine(routineId: String): Flow<List<SessionLog>> =
+        sessionLogDao.getSessionsForRoutineFlow(routineId)
+            .map { entities -> entities.map { it.toDomain() } }
+            .distinctUntilChanged()
+
+    override fun getSessionsSince(startEpochMilliseconds: Long): Flow<List<SessionLog>> =
+        sessionLogDao.getSessionsSinceFlow(startEpochMilliseconds)
+            .map { entities -> entities.map { it.toDomain() } }
+            .distinctUntilChanged()
+
+    override suspend fun recordSession(
+        sessionLog: SessionLog,
+        exerciseLogs: List<SessionExerciseLog>,
+    ) {
+        sessionLogDao.insertSessionWithExercises(
+            sessionLog = sessionLog.toEntity(),
+            exerciseLogs = exerciseLogs.map { it.copy(sessionLogId = sessionLog.id).toEntity() },
+        )
+    }
+
+    override suspend fun updateCheckIn(
+        sessionLogId: String,
+        painScore: Int?,
+        feelingTag: FeelingTag?,
+        notes: String?,
+    ) {
+        if (painScore != null) {
+            require(painScore in SessionLog.MINIMUM_PAIN_SCORE..SessionLog.MAXIMUM_PAIN_SCORE) {
+                "painScore must be between ${SessionLog.MINIMUM_PAIN_SCORE} and ${SessionLog.MAXIMUM_PAIN_SCORE}, was $painScore"
+            }
+        }
+        sessionLogDao.updateCheckIn(
+            sessionLogId = sessionLogId,
+            painScore = painScore,
+            feelingTag = feelingTag?.name,
+            notes = notes,
+        )
+    }
+}

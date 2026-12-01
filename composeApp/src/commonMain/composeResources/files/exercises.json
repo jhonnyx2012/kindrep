@@ -1,0 +1,524 @@
+[
+  {
+    "id": "ex-cat-cow",
+    "name": "Cat-Cow",
+    "bodyArea": "LOWER_BACK",
+    "mediaKey": "cat_cow",
+    "audioCueKey": "cue_cat_cow",
+    "isBilateral": false,
+    "defaultMode": "REPETITIONS",
+    "defaultRepetitions": 5,
+    "defaultSets": 2,
+    "defaultHoldSeconds": 5,
+    "defaultRepetitionPaceSeconds": 8.0,
+    "cues": [
+      "Start on hands and knees with wrists under shoulders.",
+      "Round your back gently on the exhale and soften into a mild arch on the inhale.",
+      "Move within a comfortable, pain-free range."
+    ]
+  },
+  {
+    "id": "ex-bird-dog",
+    "name": "Bird Dog",
+    "bodyArea": "CORE",
+    "mediaKey": "bird_dog",
+    "audioCueKey": "cue_bird_dog",
+    "isBilateral": true,
+    "defaultMode": "REPETITIONS",
+    "defaultRepetitions": 8,
+    "defaultSets": 2,
+    "defaultHoldSeconds": 3,
+    "defaultRepetitionPaceSeconds": 5.5,
+    "cues": [
+      "Brace your core gently before lifting opposite arm and leg.",
+      "Keep your hips level and gaze down toward the mat.",
+      "Return with control and breathe steadily throughout."
+    ]
+  },
+  {
+    "id": "ex-glute-bridge",
+    "name": "Glute Bridge",
+    "bodyArea": "HIPS_GLUTES",
+    "mediaKey": "glute_bridge",
+    "audioCueKey": "cue_glute_bridge",
+    "isBilateral": false,
+    "defaultMode": "REPETITIONS",
+    "defaultRepetitions": 8,
+    "defaultSets": 3,
+    "defaultHoldSeconds": 5,
+    "defaultRepetitionPaceSeconds": 8.0,
+    "cues": [
+      "Lie on your back with knees bent and feet hip-width apart.",
+      "Press gently through your heels to lift your hips in line with your thighs.",
+      "Pause smoothly at the top without overarching your lower back."
+    ]
+  },
+  {
+    "id": "ex-dead-bug",
+    "name": "Dead Bug",
+    "bodyArea": "CORE",
+    "mediaKey": "dead_bug",
+    "audioCueKey": "cue_dead_bug",
+    "isBilateral": true,
+    "defaultMode": "REPETITIONS",
+    "defaultRepetitions": 8,
+    "defaultSets": 2,
+    "defaultHoldSeconds": 2,
+    "defaultRepetitionPaceSeconds": 5.0,
+    "cues": [
+      "Keep your lower back resting softly against the mat.",
+      "Extend opposite arm and leg slowly as you exhale.",
+      "Shorten the reach if your lower back begins to lift."
+    ]
+  },
+  {
+    "id": "ex-childs-pose",
+    "name": "Child's Pose",
+    "bodyArea": "LOWER_BACK",
+    "mediaKey": "childs_pose",
+    "audioCueKey": "cue_childs_pose",
+    "isBilateral": false,
+    "defaultMode": "TIMED_HOLD",
+    "defaultRepetitions": 1,
+    "defaultSets": 2,
+    "defaultHoldSeconds": 30,
+    "defaultRepetitionPaceSeconds": 34.0,
+    "cues": [
+      "Settle your hips back toward your heels and reach arms comfortably forward.",
+      "Relax your shoulders and neck toward the mat.",
+      "Take slow, unhurried breaths into your lower ribs."
+    ]
+  },
+  {
+    "id": "ex-clamshell",
+    "name": "Clamshell",
+    "bodyArea": "HIPS_GLUTES",
+    "mediaKey": "clamshell",
+    "audioCueKey": "cue_clamshell",
+    "isBilateral": true,
+    "defaultMode": "REPETITIONS",
+    "defaultRepetitions": 10,
+    "defaultSets": 2,
+    "defaultHoldSeconds": 2,
+    "defaultRepetitionPaceSeconds": 4.0,
+    "cues": [
+      "Lie on your side with hips stacked and knees bent comfortably.",
+      "Open the top knee smoothly while keeping your feet together.",
+      "Avoid rolling your pelvis backward as you lift."
+    ]
+  },
+  {
+    "id": "ex-wall-slide",
+    "name": "Wall Slide",
+    "bodyArea": "UPPER_BACK_SHOULDERS",
+    "mediaKey": "wall_slide",
+    "audioCueKey": "cue_wall_slide",
+    "isBilateral": false,
+    "defaultMode": "REPETITIONS",
+    "defaultRepetitions": 8,
+    "defaultSets": 2,
+    "defaultHoldSeconds": 2,
+    "defaultRepetitionPaceSeconds": 5.0,
+    "cues": [
+      "Stand tall with your back and forearms resting lightly against the wall.",
+      "Slide your arms upward only as high as feels smooth and tension-free.",
+      "Keep your ribs soft and shoulders relaxed away from your ears."
+    ]
+  },
+  {
+    "id": "ex-chin-tuck",
+    "name": "Chin Tuck",
+    "bodyArea": "NECK",
+    "mediaKey": "chin_tuck",
+    "audioCueKey": "cue_chin_tuck",
+    "isBilateral": false,
+    "defaultMode": "REPETITIONS",
+    "defaultRepetitions": 8,
+    "defaultSets": 2,
+    "defaultHoldSeconds": 5,
+    "defaultRepetitionPaceSeconds": 7.0,
+    "cues": [
+      "Sit or stand tall with your gaze level straight ahead.",
+      "Glide your chin gently straight back as if lengthening the back of your neck.",
+      "Keep your jaw relaxed and avoid tilting your head up or down."
+    ]
+  },
+  {
+    "id": "ex-bulgarian-split-squat",
+    "name": "Bulgarian Split Squat",
+    "bodyArea": "KNEES",
+    "mediaKey": "bulgarian_split_squat",
+    "audioCueKey": "cue_bulgarian_split_squat",
+    "isBilateral": true,
+    "defaultMode": "REPETITIONS",
+    "defaultRepetitions": 8,
+    "defaultSets": 2,
+    "defaultHoldSeconds": 1,
+    "defaultRepetitionPaceSeconds": 4.0,
+    "cues": [
+      "Rest your back foot lightly on a low bench or step behind you.",
+      "Lower smoothly with your front knee tracking in line with your toes.",
+      "Press evenly through your front foot to return upright."
+    ]
+  },
+  {
+    "id": "ex-knee-to-chest",
+    "name": "Knee to Chest",
+    "bodyArea": "LOWER_BACK",
+    "mediaKey": "knee_to_chest",
+    "audioCueKey": "cue_knee_to_chest",
+    "isBilateral": true,
+    "defaultMode": "TIMED_HOLD",
+    "defaultRepetitions": 1,
+    "defaultSets": 2,
+    "defaultHoldSeconds": 20,
+    "defaultRepetitionPaceSeconds": 24.0,
+    "cues": [
+      "Lie comfortably on your back and draw one knee gently toward your chest.",
+      "Hold behind the thigh or shin without forcing the stretch.",
+      "Breathe calmly and let your lower back soften."
+    ]
+  },
+  {
+    "id": "ex-heel-slides",
+    "name": "Heel Slides",
+    "bodyArea": "KNEES",
+    "mediaKey": "heel_slides",
+    "audioCueKey": "cue_heel_slides",
+    "isBilateral": true,
+    "defaultMode": "REPETITIONS",
+    "defaultRepetitions": 10,
+    "defaultSets": 2,
+    "defaultHoldSeconds": 2,
+    "defaultRepetitionPaceSeconds": 4.0,
+    "cues": [
+      "Lie on your back with legs resting comfortably along the mat.",
+      "Slide one heel smoothly toward your hips within a gentle bend.",
+      "Extend back out with steady control."
+    ]
+  },
+  {
+    "id": "ex-straight-leg-raise",
+    "name": "Straight Leg Raise",
+    "bodyArea": "KNEES",
+    "mediaKey": "straight_leg_raise",
+    "audioCueKey": "cue_straight_leg_raise",
+    "isBilateral": true,
+    "defaultMode": "REPETITIONS",
+    "defaultRepetitions": 10,
+    "defaultSets": 2,
+    "defaultHoldSeconds": 2,
+    "defaultRepetitionPaceSeconds": 4.5,
+    "cues": [
+      "Bend the opposite knee with foot flat to support your lower back.",
+      "Gently tighten the front of the straight thigh before lifting.",
+      "Raise only to the height of the bent knee, then lower slowly."
+    ]
+  },
+  {
+    "id": "ex-prone-press-up",
+    "name": "Prone Press-Up",
+    "bodyArea": "LOWER_BACK",
+    "mediaKey": "prone_press_up",
+    "audioCueKey": "cue_prone_press_up",
+    "isBilateral": false,
+    "defaultMode": "REPETITIONS",
+    "defaultRepetitions": 8,
+    "defaultSets": 2,
+    "defaultHoldSeconds": 3,
+    "defaultRepetitionPaceSeconds": 5.5,
+    "cues": [
+      "Lie face down with hands placed comfortably under your shoulders.",
+      "Press gently through your hands while keeping your hips relaxed on the mat.",
+      "Stop immediately if you notice any sharp or spreading discomfort."
+    ]
+  },
+  {
+    "id": "ex-hip-flexor-stretch",
+    "name": "Half-Kneeling Hip Flexor Stretch",
+    "bodyArea": "HIPS_GLUTES",
+    "mediaKey": "hip_flexor_stretch",
+    "audioCueKey": "cue_hip_flexor_stretch",
+    "isBilateral": true,
+    "defaultMode": "TIMED_HOLD",
+    "defaultRepetitions": 1,
+    "defaultSets": 2,
+    "defaultHoldSeconds": 30,
+    "defaultRepetitionPaceSeconds": 34.0,
+    "cues": [
+      "Kneel on a padded surface with your front foot flat ahead of you.",
+      "Tuck your pelvis slightly and shift gently forward until you feel a mild front-hip stretch.",
+      "Stay tall through your torso and breathe evenly."
+    ]
+  },
+  {
+    "id": "ex-modified-side-plank",
+    "name": "Modified Side Plank",
+    "bodyArea": "CORE",
+    "mediaKey": "modified_side_plank",
+    "audioCueKey": "cue_modified_side_plank",
+    "isBilateral": true,
+    "defaultMode": "TIMED_HOLD",
+    "defaultRepetitions": 1,
+    "defaultSets": 2,
+    "defaultHoldSeconds": 20,
+    "defaultRepetitionPaceSeconds": 24.0,
+    "cues": [
+      "Stack your elbow directly beneath your shoulder with knees bent.",
+      "Lift your hips to form a straight line from shoulders to knees.",
+      "Keep your neck neutral and breathe smoothly without holding your breath."
+    ]
+  },
+  {
+    "id": "ex-chair-sit-to-stand",
+    "name": "Chair Sit-to-Stand",
+    "bodyArea": "KNEES",
+    "mediaKey": "chair_sit_to_stand",
+    "audioCueKey": "cue_chair_sit_to_stand",
+    "isBilateral": false,
+    "defaultMode": "REPETITIONS",
+    "defaultRepetitions": 10,
+    "defaultSets": 2,
+    "defaultHoldSeconds": 1,
+    "defaultRepetitionPaceSeconds": 4.0,
+    "cues": [
+      "Sit near the front edge of a sturdy chair with feet hip-width apart.",
+      "Lean slightly forward and press evenly through both feet to stand.",
+      "Lower back down slowly with control."
+    ]
+  },
+  {
+    "id": "ex-seated-knee-extension",
+    "name": "Seated Knee Extension",
+    "bodyArea": "KNEES",
+    "mediaKey": "seated_knee_extension",
+    "audioCueKey": "cue_seated_knee_extension",
+    "isBilateral": true,
+    "defaultMode": "REPETITIONS",
+    "defaultRepetitions": 10,
+    "defaultSets": 2,
+    "defaultHoldSeconds": 3,
+    "defaultRepetitionPaceSeconds": 5.0,
+    "cues": [
+      "Sit tall on a sturdy chair with thighs supported.",
+      "Straighten one knee smoothly until the leg is comfortably level.",
+      "Pause briefly at the top before lowering slowly."
+    ]
+  },
+  {
+    "id": "ex-standing-calf-raise",
+    "name": "Standing Calf Raise",
+    "bodyArea": "CALVES_ANKLES",
+    "mediaKey": "standing_calf_raise",
+    "audioCueKey": "cue_standing_calf_raise",
+    "isBilateral": false,
+    "defaultMode": "REPETITIONS",
+    "defaultRepetitions": 12,
+    "defaultSets": 3,
+    "defaultHoldSeconds": 1,
+    "defaultRepetitionPaceSeconds": 2.5,
+    "cues": [
+      "Rest your fingertips lightly on a wall or counter for balance.",
+      "Rise smoothly onto the balls of both feet with knees straight.",
+      "Lower your heels back down with steady control."
+    ]
+  },
+  {
+    "id": "ex-thoracic-open-book",
+    "name": "Thoracic Open Book",
+    "bodyArea": "UPPER_BACK_SHOULDERS",
+    "mediaKey": "thoracic_open_book",
+    "audioCueKey": "cue_thoracic_open_book",
+    "isBilateral": true,
+    "defaultMode": "REPETITIONS",
+    "defaultRepetitions": 6,
+    "defaultSets": 2,
+    "defaultHoldSeconds": 3,
+    "defaultRepetitionPaceSeconds": 6.0,
+    "cues": [
+      "Lie on your side with knees stacked and arms extended in front of you.",
+      "Open your top arm slowly across your body as your upper back rotates.",
+      "Keep your knees resting together and follow your hand with your eyes."
+    ]
+  },
+  {
+    "id": "ex-pelvic-tilt",
+    "name": "Pelvic Tilt",
+    "bodyArea": "LOWER_BACK",
+    "mediaKey": "pelvic_tilt",
+    "audioCueKey": "cue_pelvic_tilt",
+    "isBilateral": false,
+    "defaultMode": "REPETITIONS",
+    "defaultRepetitions": 10,
+    "defaultSets": 2,
+    "defaultHoldSeconds": 3,
+    "defaultRepetitionPaceSeconds": 5.0,
+    "cues": [
+      "Lie on your back with knees bent and feet flat on the mat.",
+      "Gently rock your pelvis to flatten your lower back softly into the floor.",
+      "Release back to neutral smoothly with your breath."
+    ]
+  },
+  {
+    "id": "ex-mcgill-curl-up",
+    "name": "McGill Curl-Up",
+    "bodyArea": "CORE",
+    "mediaKey": "mcgill_curl_up",
+    "audioCueKey": "cue_mcgill_curl_up",
+    "isBilateral": false,
+    "defaultMode": "REPETITIONS",
+    "defaultRepetitions": 8,
+    "defaultSets": 3,
+    "defaultHoldSeconds": 5,
+    "defaultRepetitionPaceSeconds": 8.0,
+    "cues": [
+      "Place hands gently under the natural arch of your lower back with one knee bent.",
+      "Brace your core and lift your head and shoulders slightly as one unit.",
+      "Keep your chin neutral without tucking it toward your chest."
+    ]
+  },
+  {
+    "id": "ex-hamstring-bridge",
+    "name": "Hamstring Bridge",
+    "bodyArea": "HIPS_GLUTES",
+    "mediaKey": "hamstring_bridge",
+    "audioCueKey": "cue_hamstring_bridge",
+    "isBilateral": false,
+    "defaultMode": "REPETITIONS",
+    "defaultRepetitions": 6,
+    "defaultSets": 3,
+    "defaultHoldSeconds": 5,
+    "defaultRepetitionPaceSeconds": 8.0,
+    "cues": [
+      "Lie on your back with heels walked slightly farther forward than a standard bridge.",
+      "Dig your heels softly into the mat to lift your hips with hamstring engagement.",
+      "Lower slowly and keep your ribcage calm."
+    ]
+  },
+  {
+    "id": "ex-lying-leg-curl",
+    "name": "Lying Leg Curl",
+    "bodyArea": "KNEES",
+    "mediaKey": "lying_leg_curl",
+    "audioCueKey": "cue_lying_leg_curl",
+    "isBilateral": false,
+    "defaultMode": "REPETITIONS",
+    "defaultRepetitions": 10,
+    "defaultSets": 3,
+    "defaultHoldSeconds": 2,
+    "defaultRepetitionPaceSeconds": 4.5,
+    "cues": [
+      "Lie face down with hips resting calmly against the mat.",
+      "Bend your knees smoothly to bring your heels toward your glutes.",
+      "Lower with control without arching your lower back."
+    ]
+  },
+  {
+    "id": "ex-single-leg-hip-hinge",
+    "name": "Single-Leg Hip Hinge",
+    "bodyArea": "HIPS_GLUTES",
+    "mediaKey": "single_leg_hip_hinge",
+    "audioCueKey": "cue_single_leg_hip_hinge",
+    "isBilateral": true,
+    "defaultMode": "REPETITIONS",
+    "defaultRepetitions": 8,
+    "defaultSets": 3,
+    "defaultHoldSeconds": 1,
+    "defaultRepetitionPaceSeconds": 3.5,
+    "cues": [
+      "Keep a soft bend in your standing knee and hinge smoothly at the hips.",
+      "Let your back leg extend behind you while keeping your pelvis level.",
+      "Use a wall or chair nearby for light balance support if helpful."
+    ]
+  },
+  {
+    "id": "ex-soleus-heel-raise",
+    "name": "Bent-Knee Heel Raise",
+    "bodyArea": "CALVES_ANKLES",
+    "mediaKey": "soleus_heel_raise",
+    "audioCueKey": "cue_soleus_heel_raise",
+    "isBilateral": true,
+    "defaultMode": "REPETITIONS",
+    "defaultRepetitions": 10,
+    "defaultSets": 3,
+    "defaultHoldSeconds": 1,
+    "defaultRepetitionPaceSeconds": 2.5,
+    "cues": [
+      "Maintain a gentle bend in your standing knee throughout the rep.",
+      "Lift your heel smoothly while keeping your knee angle steady.",
+      "Lower back down slowly with light fingertip support."
+    ]
+  },
+  {
+    "id": "ex-wall-calf-stretch",
+    "name": "Wall Calf Stretch",
+    "bodyArea": "CALVES_ANKLES",
+    "mediaKey": "wall_calf_stretch",
+    "audioCueKey": "cue_wall_calf_stretch",
+    "isBilateral": true,
+    "defaultMode": "TIMED_HOLD",
+    "defaultRepetitions": 1,
+    "defaultSets": 2,
+    "defaultHoldSeconds": 30,
+    "defaultRepetitionPaceSeconds": 34.0,
+    "cues": [
+      "Step one foot back with your heel grounded and toes pointing forward.",
+      "Lean gently toward the wall until you feel a comfortable calf stretch.",
+      "Hold steadily and breathe without bouncing."
+    ]
+  },
+  {
+    "id": "ex-deadlift-hip-hinge",
+    "name": "Hip Hinge (Deadlift)",
+    "bodyArea": "HIPS_GLUTES",
+    "mediaKey": "deadlift_hip_hinge",
+    "audioCueKey": "cue_deadlift_hip_hinge",
+    "isBilateral": false,
+    "defaultMode": "REPETITIONS",
+    "defaultRepetitions": 10,
+    "defaultSets": 3,
+    "defaultHoldSeconds": 1,
+    "defaultRepetitionPaceSeconds": 3.5,
+    "cues": [
+      "Stand hip-width apart with soft knees and a long, neutral spine.",
+      "Send your hips smoothly backward until you feel gentle hamstring tension.",
+      "Stand tall by pressing evenly through your feet."
+    ]
+  },
+  {
+    "id": "ex-piriformis-stretch",
+    "name": "Piriformis Stretch",
+    "bodyArea": "HIPS_GLUTES",
+    "mediaKey": "piriformis_stretch",
+    "audioCueKey": "cue_piriformis_stretch",
+    "isBilateral": true,
+    "defaultMode": "TIMED_HOLD",
+    "defaultRepetitions": 1,
+    "defaultSets": 2,
+    "defaultHoldSeconds": 30,
+    "defaultRepetitionPaceSeconds": 34.0,
+    "cues": [
+      "Lie on your back and cross one ankle softly over the opposite knee.",
+      "Draw the supporting thigh gently toward you until you feel a mild outer-hip stretch.",
+      "Keep your head and shoulders relaxed on the mat."
+    ]
+  },
+  {
+    "id": "ex-seated-glute-release",
+    "name": "Seated Glute Release",
+    "bodyArea": "HIPS_GLUTES",
+    "mediaKey": "seated_glute_release",
+    "audioCueKey": "cue_seated_glute_release",
+    "isBilateral": true,
+    "defaultMode": "TIMED_HOLD",
+    "defaultRepetitions": 1,
+    "defaultSets": 2,
+    "defaultHoldSeconds": 30,
+    "defaultRepetitionPaceSeconds": 34.0,
+    "cues": [
+      "Sit tall on a sturdy chair and cross one ankle comfortably over the opposite knee.",
+      "Hinge forward slightly with a long spine until you feel a gentle glute stretch.",
+      "Breathe calmly and keep your shoulders relaxed."
+    ]
+  }
+]

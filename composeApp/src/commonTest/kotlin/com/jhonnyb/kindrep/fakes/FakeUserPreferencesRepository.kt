@@ -1,0 +1,33 @@
+package com.jhonnyb.kindrep.fakes
+
+import com.jhonnyb.kindrep.domain.model.ThemePreference
+import com.jhonnyb.kindrep.domain.model.UserPreferences
+import com.jhonnyb.kindrep.domain.repository.UserPreferencesRepository
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+
+class FakeUserPreferencesRepository(
+    initialPreferences: UserPreferences = UserPreferences(),
+) : UserPreferencesRepository {
+
+    private val preferencesState = MutableStateFlow(initialPreferences)
+    override val preferences: Flow<UserPreferences> = preferencesState.asStateFlow()
+
+    val currentPreferences: UserPreferences
+        get() = preferencesState.value
+
+    override suspend fun recordDisclaimerAcceptance() {
+        preferencesState.update { it.copy(hasAcceptedDisclaimer = true) }
+    }
+
+    override suspend fun updateDefaultBreakDurationSeconds(durationSeconds: Int) {
+        val normalized = UserPreferences.normalizeBreakDurationSeconds(durationSeconds)
+        preferencesState.update { it.copy(defaultBreakDurationSeconds = normalized) }
+    }
+
+    override suspend fun updateThemePreference(themePreference: ThemePreference) {
+        preferencesState.update { it.copy(themePreference = themePreference) }
+    }
+}

@@ -1,0 +1,113 @@
+package com.jhonnyb.kindrep.data.repository
+
+import com.jhonnyb.kindrep.data.local.dao.ExerciseDao
+import com.jhonnyb.kindrep.data.local.dao.RoutineDao
+import com.jhonnyb.kindrep.data.local.entity.RoutineEntity
+import com.jhonnyb.kindrep.data.local.entity.RoutineExerciseEntity
+import com.jhonnyb.kindrep.data.mapper.toDomain
+import com.jhonnyb.kindrep.data.mapper.toEntity
+import com.jhonnyb.kindrep.domain.model.Routine
+import com.jhonnyb.kindrep.domain.model.RoutineExercise
+import com.jhonnyb.kindrep.domain.model.RoutineExerciseDetail
+import com.jhonnyb.kindrep.domain.model.RoutineWithExercises
+import com.jhonnyb.kindrep.domain.repository.RoutineRepository
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+
+class RoomRoutineRepository(
+    private val routineDao: RoutineDao,
+    private val exerciseDao: ExerciseDao,
+) : RoutineRepository {
+
+    override fun getActiveRoutines(): Flow<List<RoutineWithExercises>> = combine(
+        routineDao.getActiveRoutinesFlow(),
+        routineDao.getAllRoutineExercisesFlow(),
+    ) { routines, allRoutineExercises ->
+        val exercisesByRoutineId = allRoutineExercises.groupBy { it.routineId }
+        val exerciseIds = allRoutineExercises.map { it.exerciseId }.distinct()
+        val exerciseMap = if (exerciseIds.isEmpty()) {
+            emptyMap()
+        } else {
+            exerciseDao.getByIds(exerciseIds).associate { it.id to it.toDomain() }
+        }
+        routines.map { routineEntity ->
+            buildRoutineWithExercises(
+                routineEntity = routineEntity,
+                routineExerciseEntities = exercisesByRoutineId[routineEntity.id].orEmpty(),
+                exerciseMap = exerciseMap,
+            )
+        }
+    }.distinctUntilChanged()
+
+    override fun getRoutineByIdFlow(routineId: String): Flow<RoutineWithExercises?> = combine(
+        routineDao.getRoutineByIdFlow(routineId),
+        routineDao.getRoutineExercisesFlow(routineId),
+    ) { routineEntity, routineExerciseEntities ->
+        routineEntity?.let { entity ->
+            val exerciseIds = routineExerciseEntities.map { it.exerciseId }.distinct()
+            val exerciseMap = if (exerciseIds.isEmpty()) {
+                emptyMap()
+            } else {
+                exerciseDao.getByIds(exerciseIds).associate { it.id to it.toDomain() }
+            }
+            buildRoutineWithExercises(entity, routineExerciseEntities, exerciseMap)
+        }
+    }.distinctUntilChanged()
+
+    override suspend fun getRoutineById(routineId: String): RoutineWithExercises? {
+        val routineEntity = routineDao.getRoutineById(routineId) ?: return null
+        val routineExerciseEntities = routineDao.getRoutineExercises(routineId)
+        val exerciseIds = routineExerciseEntities.map { it.exerciseId }.distinct()
+        val exerciseMap = if (exerciseIds.isEmpty()) {
+            emptyMap()
+        } else {
+            exerciseDao.getByIds(exerciseIds).associate { it.id to it.toDomain() }
+        }
+        return buildRoutineWithExercises(routineEntity, routineExerciseEntities, exerciseMap)
+    }
+
+    override suspend fun saveRoutine(
+        routine: Routine,
+        exercises: List<RoutineExercise>,
+    ) {
+        val normalizedExercises = exercises
+            .sortedBy { it.orderIndex }
+            .mapIndexed { index, item ->
+                item.copy(
+                    routineId = routine.id,
+                    orderIndex = index,
+                ).toEntity()
+            }
+        routineDao.saveRoutineWithExercises(
+            routine = routine.toEntity(),
+            exercises = normalizedExercises,
+        )
+    }
+
+    override suspend fun archiveRoutine(routineId: String) {
+        routineDao.archiveRoutine(routineId)
+    }
+
+    override suspend fun deleteRoutine(routineId: String) {
+        routineDao.deleteRoutineById(routineId)
+    }
+
+    private fun buildRoutineWithExercises(
+        routineEntity: RoutineEntity,
+        routineExerciseEntities: List<RoutineExerciseEntity>,
+        exerciseMap: Map<String, com.jhonnyb.kindrep.domain.model.Exercise>,
+    ): RoutineWithExercises {
+        val details = routineExerciseEntities.mapNotNull { routineExerciseEntity ->
+            val exercise = exerciseMap[routineExerciseEntity.exerciseId] ?: return@mapNotNull null
+            RoutineExerciseDetail(
+                routineExercise = routineExerciseEntity.toDomain(),
+                exercise = exercise,
+            )
+        }
+        return RoutineWithExercises(
+            routine = routineEntity.toDomain(),
+            exercises = details,
+        )
+    }
+}
