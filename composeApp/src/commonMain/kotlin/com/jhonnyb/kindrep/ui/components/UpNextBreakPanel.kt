@@ -1,0 +1,259 @@
+package com.jhonnyb.kindrep.ui.components
+
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import com.jhonnyb.kindrep.domain.model.RoutineOverview
+import com.jhonnyb.kindrep.generated.resources.Res
+import com.jhonnyb.kindrep.generated.resources.player_break_add_five_seconds
+import com.jhonnyb.kindrep.generated.resources.player_break_label
+import com.jhonnyb.kindrep.generated.resources.player_break_meta_format
+import com.jhonnyb.kindrep.generated.resources.player_break_meta_single_set_format
+import com.jhonnyb.kindrep.generated.resources.player_break_seconds_format
+import com.jhonnyb.kindrep.generated.resources.player_break_skip_action
+import com.jhonnyb.kindrep.generated.resources.player_up_next_badge
+import com.jhonnyb.kindrep.presentation.player.GuidedPlayerMode
+import com.jhonnyb.kindrep.presentation.player.GuidedSessionPlayerIntent
+import com.jhonnyb.kindrep.presentation.player.GuidedSessionPlayerState
+import com.jhonnyb.kindrep.ui.animation.ExerciseChoreographyCatalog
+import com.jhonnyb.kindrep.ui.animation.ExerciseCopyCatalog
+import com.jhonnyb.kindrep.ui.animation.ExerciseCopyResources
+import com.jhonnyb.kindrep.ui.animation.ExerciseMediaKeys
+import com.jhonnyb.kindrep.ui.theme.KindrepTheme
+import com.jhonnyb.kindrep.ui.theme.LocalKindrepPalette
+import org.jetbrains.compose.resources.stringResource
+
+private val UpNextBreakRingStroke = Stroke(width = 6f, cap = StrokeCap.Round)
+
+@Composable
+fun UpNextBreakPanel(
+    state: GuidedSessionPlayerState,
+    exerciseCopy: ExerciseCopyResources,
+    onIntent: (GuidedSessionPlayerIntent) -> Unit,
+    adaptiveMetrics: PlayerAdaptiveMetrics = PlayerAdaptiveMetrics.CompactDefault,
+    modifier: Modifier = Modifier,
+) {
+    val palette = LocalKindrepPalette.current
+
+    Column(
+        modifier = modifier
+            .fillMaxHeight()
+            .fillMaxWidth(0.47f)
+            .padding(
+                start = adaptiveMetrics.horizontalPadding,
+                top = adaptiveMetrics.headerTopPadding + 10.dp,
+                bottom = 20.dp,
+                end = 12.dp,
+            )
+            .verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            BreakCountdownRing(
+                remainingSeconds = state.remainingBreakSeconds,
+                progressFraction = state.breakProgressFraction,
+                adaptiveMetrics = adaptiveMetrics,
+            )
+            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text(
+                    text = stringResource(
+                        Res.string.player_up_next_badge,
+                        state.currentExerciseIndex + 1,
+                        state.totalExercises,
+                    ),
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        fontSize = adaptiveMetrics.upNextBadgeFontSize,
+                        fontWeight = FontWeight.Bold,
+                    ),
+                    color = palette.secondary,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(9.dp))
+                        .background(palette.secondarySoft)
+                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                )
+                Text(
+                    text = stringResource(exerciseCopy.title),
+                    style = MaterialTheme.typography.titleLarge.copy(
+                        fontSize = adaptiveMetrics.upNextTitleFontSize,
+                        lineHeight = adaptiveMetrics.upNextTitleFontSize * 1.15f,
+                        fontWeight = FontWeight.Bold,
+                    ),
+                    color = palette.textPrimary,
+                )
+                Text(
+                    text = if (state.currentExercise.sets == 1) {
+                        stringResource(
+                            Res.string.player_break_meta_single_set_format,
+                            state.currentExercise.targetRepetitions,
+                        )
+                    } else {
+                        stringResource(
+                            Res.string.player_break_meta_format,
+                            state.currentExercise.targetRepetitions,
+                            state.currentExercise.sets,
+                        )
+                    },
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        fontSize = adaptiveMetrics.upNextMetaFontSize,
+                    ),
+                    color = palette.textMuted,
+                )
+            }
+        }
+
+        Text(
+            text = stringResource(exerciseCopy.setupInstruction),
+            style = MaterialTheme.typography.bodyMedium.copy(
+                fontSize = adaptiveMetrics.upNextSetupFontSize,
+                lineHeight = adaptiveMetrics.upNextSetupLineHeight,
+                fontWeight = FontWeight.Medium,
+            ),
+            color = palette.textPrimary,
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .background(palette.surface)
+                .border(1.dp, palette.border, RoundedCornerShape(12.dp))
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+        )
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            OutlinedButton(
+                onClick = { onIntent(GuidedSessionPlayerIntent.AddBreakTime) },
+                shape = RoundedCornerShape(14.dp),
+                border = BorderStroke(1.dp, palette.border),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    containerColor = palette.surface,
+                    contentColor = palette.textPrimary,
+                ),
+                modifier = Modifier.height(adaptiveMetrics.upNextButtonHeight),
+            ) {
+                Text(
+                    text = stringResource(Res.string.player_break_add_five_seconds),
+                    style = MaterialTheme.typography.labelLarge.copy(
+                        fontSize = adaptiveMetrics.upNextButtonFontSize,
+                    ),
+                )
+            }
+            Button(
+                onClick = { onIntent(GuidedSessionPlayerIntent.SkipBreak) },
+                shape = RoundedCornerShape(14.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = palette.primary,
+                    contentColor = palette.onPrimary,
+                ),
+                modifier = Modifier
+                    .weight(1f)
+                    .height(adaptiveMetrics.upNextButtonHeight),
+            ) {
+                Text(
+                    text = stringResource(Res.string.player_break_skip_action),
+                    style = MaterialTheme.typography.labelLarge.copy(
+                        fontSize = adaptiveMetrics.upNextButtonFontSize,
+                    ),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun BreakCountdownRing(
+    remainingSeconds: Int,
+    progressFraction: Float,
+    adaptiveMetrics: PlayerAdaptiveMetrics,
+) {
+    val palette = LocalKindrepPalette.current
+    val animatedProgress by animateFloatAsState(
+        targetValue = progressFraction,
+        animationSpec = tween(420, easing = LinearOutSlowInEasing),
+        label = "BreakRingProgress",
+    )
+
+    Box(
+        modifier = Modifier.size(adaptiveMetrics.upNextRingSize),
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            drawArc(palette.matFill, 0f, 360f, false, style = UpNextBreakRingStroke)
+            drawArc(palette.primary, -90f, 360f * (1f - animatedProgress), false, style = UpNextBreakRingStroke)
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                text = stringResource(Res.string.player_break_seconds_format, remainingSeconds),
+                style = MaterialTheme.typography.titleLarge.copy(
+                    fontSize = adaptiveMetrics.upNextRingNumberFontSize,
+                    fontWeight = FontWeight.Bold,
+                    fontFeatureSettings = "tnum",
+                ),
+                color = palette.primary,
+            )
+            Text(
+                text = stringResource(Res.string.player_break_label),
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontSize = adaptiveMetrics.upNextRingLabelFontSize,
+                    fontWeight = FontWeight.Bold,
+                ),
+                color = palette.textMuted,
+            )
+        }
+    }
+}
+
+@Preview(widthDp = 1180, heightDp = 820, showBackground = true)
+@Composable
+private fun UpNextBreakPanelPreview() {
+    KindrepTheme {
+        UpNextBreakPanel(
+            state = GuidedSessionPlayerState(
+                routineName = RoutineOverview.sampleLowerBackRecovery().name,
+                exercises = ExerciseChoreographyCatalog.sampleLowerBackSessionExercises(),
+                currentExerciseIndex = 1,
+                mode = GuidedPlayerMode.BREAK,
+                remainingBreakSeconds = 12,
+                totalBreakSeconds = 15,
+            ),
+            exerciseCopy = ExerciseCopyCatalog.resolve(ExerciseMediaKeys.BIRD_DOG),
+            onIntent = {},
+            adaptiveMetrics = PlayerAdaptiveMetrics.compute(1180.dp, 820.dp),
+        )
+    }
+}

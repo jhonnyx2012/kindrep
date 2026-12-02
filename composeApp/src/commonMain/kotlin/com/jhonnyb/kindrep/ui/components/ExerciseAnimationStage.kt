@@ -51,6 +51,7 @@ fun ExerciseAnimationStage(
     activeSide: ExerciseSide,
     cycleProgressProvider: () -> Float,
     modifier: Modifier = Modifier,
+    figureScale: Float = 1f,
 ) {
     val palette = LocalKindrepPalette.current
     val spec = remember(mediaKey) { ExerciseChoreographyCatalog.resolveSpec(mediaKey) }
@@ -80,7 +81,7 @@ fun ExerciseAnimationStage(
         val uniformScale = min(
             canvasWidth / groupDimensions.first,
             canvasHeight / groupDimensions.second,
-        )
+        ) * figureScale.coerceIn(0.6f, 1.0f)
         val figureCenterX = bounds.centerX
         val figureCenterY = bounds.top + bounds.height * 0.5f
         val translateX = canvasWidth * 0.5f - figureCenterX * uniformScale

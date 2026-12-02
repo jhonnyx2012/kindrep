@@ -1,5 +1,15 @@
 package com.jhonnyb.kindrep.ui.dialogs
 
+import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -34,7 +44,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.jhonnyb.kindrep.domain.model.ExerciseSide
 import com.jhonnyb.kindrep.domain.model.RoutineOverview
 import com.jhonnyb.kindrep.generated.resources.Res
 import com.jhonnyb.kindrep.generated.resources.player_break_meta_format
@@ -47,119 +56,78 @@ import com.jhonnyb.kindrep.generated.resources.player_info_practitioner_note_lab
 import com.jhonnyb.kindrep.generated.resources.player_info_resume_action
 import com.jhonnyb.kindrep.generated.resources.player_info_safety_body
 import com.jhonnyb.kindrep.generated.resources.player_info_safety_label
-import com.jhonnyb.kindrep.generated.resources.player_left_side
-import com.jhonnyb.kindrep.generated.resources.player_right_side
-import com.jhonnyb.kindrep.generated.resources.player_switch_sides_badge
-import com.jhonnyb.kindrep.generated.resources.player_switch_sides_countdown
-import com.jhonnyb.kindrep.generated.resources.player_switch_sides_heading
-import com.jhonnyb.kindrep.generated.resources.player_switch_sides_start_action
 import com.jhonnyb.kindrep.presentation.player.GuidedSessionPlayerState
 import com.jhonnyb.kindrep.ui.animation.ExerciseChoreographyCatalog
 import com.jhonnyb.kindrep.ui.animation.ExerciseCopyCatalog
 import com.jhonnyb.kindrep.ui.animation.ExerciseCopyResources
 import com.jhonnyb.kindrep.ui.animation.ExerciseMediaKeys
+import com.jhonnyb.kindrep.ui.components.PlayerAdaptiveMetrics
+import com.jhonnyb.kindrep.ui.components.playerOverlayVignette
 import com.jhonnyb.kindrep.ui.theme.KindrepTheme
 import com.jhonnyb.kindrep.ui.theme.LocalKindrepPalette
 import org.jetbrains.compose.resources.stringResource
-
-@Composable
-fun SwitchSidesOverlayCard(
-    state: GuidedSessionPlayerState,
-    exerciseTitle: String,
-    onStartNextSide: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val palette = LocalKindrepPalette.current
-    val nextSideLabel = stringResource(
-        if (state.currentSide == ExerciseSide.LEFT) {
-            Res.string.player_left_side
-        } else {
-            Res.string.player_right_side
-        },
-    )
-
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(palette.textPrimary.copy(alpha = 0.24f))
-            .padding(24.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Column(
-            modifier = Modifier
-                .widthIn(max = 420.dp)
-                .clip(RoundedCornerShape(18.dp))
-                .background(palette.canvas)
-                .border(1.dp, palette.border, RoundedCornerShape(18.dp))
-                .padding(horizontal = 24.dp, vertical = 22.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Text(
-                text = stringResource(Res.string.player_switch_sides_badge, exerciseTitle.uppercase()),
-                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                color = palette.secondary,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(9.dp))
-                    .background(palette.secondarySoft)
-                    .padding(horizontal = 10.dp, vertical = 4.dp),
-            )
-            Text(
-                text = stringResource(Res.string.player_switch_sides_heading, nextSideLabel),
-                style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
-                color = palette.textPrimary,
-            )
-            Text(
-                text = stringResource(
-                    Res.string.player_switch_sides_countdown,
-                    state.remainingSwitchSidesSeconds,
-                    state.currentExercise.targetRepetitions,
-                ),
-                style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
-                color = palette.textMuted,
-            )
-            Spacer(modifier = Modifier.height(4.dp))
-            Button(
-                onClick = onStartNextSide,
-                shape = RoundedCornerShape(14.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = palette.primary,
-                    contentColor = palette.onPrimary,
-                ),
-                modifier = Modifier.height(48.dp),
-            ) {
-                Text(
-                    text = stringResource(Res.string.player_switch_sides_start_action, nextSideLabel),
-                    style = MaterialTheme.typography.labelLarge,
-                )
-            }
-        }
-    }
-}
 
 @Composable
 fun ExerciseInfoSheetOverlay(
     state: GuidedSessionPlayerState,
     exerciseCopy: ExerciseCopyResources,
     onDismiss: () -> Unit,
+    adaptiveMetrics: PlayerAdaptiveMetrics = PlayerAdaptiveMetrics.CompactDefault,
+    visibilityScope: AnimatedVisibilityScope? = null,
     modifier: Modifier = Modifier,
 ) {
     val palette = LocalKindrepPalette.current
+    val sheetMotionModifier = if (visibilityScope != null) {
+        with(visibilityScope) {
+            Modifier.animateEnterExit(
+                enter = slideInHorizontally(
+                    animationSpec = spring(dampingRatio = 0.82f, stiffness = 115f),
+                    initialOffsetX = { it },
+                ) + fadeIn(tween(360, easing = FastOutSlowInEasing)),
+                exit = slideOutHorizontally(
+                    animationSpec = tween(360, easing = FastOutSlowInEasing),
+                    targetOffsetX = { it },
+                ) + fadeOut(tween(300, easing = FastOutSlowInEasing)),
+            )
+        }
+    } else {
+        Modifier
+    }
+    val badgeMotionModifier = if (visibilityScope != null) {
+        with(visibilityScope) {
+            Modifier.animateEnterExit(
+                enter = slideInVertically(
+                    animationSpec = spring(dampingRatio = 0.80f, stiffness = 115f),
+                    initialOffsetY = { -it },
+                ) + fadeIn(tween(360, delayMillis = 60, easing = FastOutSlowInEasing)),
+                exit = slideOutVertically(
+                    animationSpec = tween(300, easing = FastOutSlowInEasing),
+                    targetOffsetY = { -it },
+                ) + fadeOut(tween(260, easing = FastOutSlowInEasing)),
+            )
+        }
+    } else {
+        Modifier
+    }
 
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(palette.textPrimary.copy(alpha = 0.34f))
+            .playerOverlayVignette(palette)
             .clickable(onClick = onDismiss)
-            .padding(14.dp),
+            .padding(horizontal = adaptiveMetrics.horizontalPadding, vertical = 14.dp),
     ) {
         Text(
             text = stringResource(Res.string.player_info_paused_badge),
-            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+            style = MaterialTheme.typography.labelLarge.copy(
+                fontSize = adaptiveMetrics.infoPausedBadgeFontSize,
+                fontWeight = FontWeight.Bold,
+            ),
             color = palette.secondary,
             modifier = Modifier
                 .align(Alignment.TopStart)
-                .padding(8.dp)
+                .then(badgeMotionModifier)
+                .padding(top = adaptiveMetrics.infoPausedBadgeTopPadding)
                 .clip(RoundedCornerShape(12.dp))
                 .background(palette.secondarySoft)
                 .padding(horizontal = 14.dp, vertical = 8.dp),
@@ -168,15 +136,16 @@ fun ExerciseInfoSheetOverlay(
         Column(
             modifier = Modifier
                 .align(Alignment.CenterEnd)
-                .widthIn(max = 420.dp)
+                .then(sheetMotionModifier)
+                .widthIn(max = adaptiveMetrics.infoSheetMaxWidth)
                 .fillMaxHeight()
                 .clip(RoundedCornerShape(18.dp))
                 .background(palette.canvas)
                 .border(1.dp, palette.border, RoundedCornerShape(18.dp))
                 .clickable(enabled = false, onClick = {})
-                .padding(18.dp)
+                .padding(20.dp)
                 .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -186,7 +155,11 @@ fun ExerciseInfoSheetOverlay(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = stringResource(exerciseCopy.title),
-                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                        style = MaterialTheme.typography.titleLarge.copy(
+                            fontSize = adaptiveMetrics.infoTitleFontSize,
+                            lineHeight = adaptiveMetrics.infoTitleFontSize * 1.18f,
+                            fontWeight = FontWeight.Bold,
+                        ),
                         color = palette.textPrimary,
                     )
                     Text(
@@ -202,7 +175,9 @@ fun ExerciseInfoSheetOverlay(
                                 state.currentExercise.sets,
                             )
                         },
-                        style = MaterialTheme.typography.bodySmall,
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            fontSize = adaptiveMetrics.infoMetaFontSize,
+                        ),
                         color = palette.textMuted,
                     )
                 }
@@ -211,10 +186,13 @@ fun ExerciseInfoSheetOverlay(
                     shape = CircleShape,
                     border = BorderStroke(1.dp, palette.border),
                     contentPadding = PaddingValues(0.dp),
-                    modifier = Modifier.size(36.dp),
+                    modifier = Modifier.size(adaptiveMetrics.infoCloseButtonSize),
                 ) {
                     Text(
                         text = stringResource(Res.string.player_exit_action),
+                        style = MaterialTheme.typography.labelLarge.copy(
+                            fontSize = adaptiveMetrics.infoPausedBadgeFontSize,
+                        ),
                         color = palette.textPrimary,
                     )
                 }
@@ -225,12 +203,14 @@ fun ExerciseInfoSheetOverlay(
                 body = stringResource(exerciseCopy.setupInstruction),
                 accentColor = palette.primary,
                 containerColor = palette.surface,
+                adaptiveMetrics = adaptiveMetrics,
             )
             InfoInstructionCard(
                 heading = stringResource(Res.string.player_info_breathing_label),
                 body = stringResource(exerciseCopy.breathingCue),
                 accentColor = palette.primary,
                 containerColor = palette.surface,
+                adaptiveMetrics = adaptiveMetrics,
             )
             val practitionerNote = state.currentExercise.practitionerNote?.takeIf { it.isNotBlank() }
             if (practitionerNote != null) {
@@ -239,6 +219,7 @@ fun ExerciseInfoSheetOverlay(
                     body = practitionerNote,
                     accentColor = palette.primary,
                     containerColor = palette.primarySoft,
+                    adaptiveMetrics = adaptiveMetrics,
                 )
             }
             InfoInstructionCard(
@@ -246,6 +227,7 @@ fun ExerciseInfoSheetOverlay(
                 body = stringResource(Res.string.player_info_safety_body),
                 accentColor = palette.secondary,
                 containerColor = palette.secondarySoft,
+                adaptiveMetrics = adaptiveMetrics,
             )
 
             Spacer(modifier = Modifier.height(4.dp))
@@ -258,11 +240,13 @@ fun ExerciseInfoSheetOverlay(
                 ),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(48.dp),
+                    .height(adaptiveMetrics.infoResumeButtonHeight),
             ) {
                 Text(
                     text = stringResource(Res.string.player_info_resume_action),
-                    style = MaterialTheme.typography.labelLarge,
+                    style = MaterialTheme.typography.labelLarge.copy(
+                        fontSize = adaptiveMetrics.infoResumeButtonFontSize,
+                    ),
                 )
             }
         }
@@ -275,6 +259,7 @@ private fun InfoInstructionCard(
     body: String,
     accentColor: Color,
     containerColor: Color,
+    adaptiveMetrics: PlayerAdaptiveMetrics,
 ) {
     val palette = LocalKindrepPalette.current
     Column(
@@ -282,17 +267,24 @@ private fun InfoInstructionCard(
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
             .background(containerColor)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(3.dp),
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Text(
             text = heading,
-            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+            style = MaterialTheme.typography.labelMedium.copy(
+                fontSize = adaptiveMetrics.infoCardHeadingFontSize,
+                fontWeight = FontWeight.Bold,
+            ),
             color = accentColor,
         )
         Text(
             text = body,
-            style = MaterialTheme.typography.bodySmall,
+            style = MaterialTheme.typography.bodyMedium.copy(
+                fontSize = adaptiveMetrics.infoCardBodyFontSize,
+                lineHeight = adaptiveMetrics.infoCardBodyLineHeight,
+                fontWeight = FontWeight.Medium,
+            ),
             color = palette.textPrimary,
         )
     }

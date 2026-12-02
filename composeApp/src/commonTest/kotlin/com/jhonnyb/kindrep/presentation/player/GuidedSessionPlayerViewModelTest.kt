@@ -536,9 +536,99 @@ class GuidedSessionPlayerViewModelTest {
 
         viewModel.onIntent(GuidedSessionPlayerIntent.TogglePause)
         assertTrue(viewModel.state.value.isPaused)
+        assertTrue(viewModel.state.value.isControlsVisible)
         viewModel.onIntent(GuidedSessionPlayerIntent.OpenInfoSheet)
+        assertFalse(viewModel.state.value.isControlsVisible)
         viewModel.onIntent(GuidedSessionPlayerIntent.DismissInfoSheet)
         assertTrue(viewModel.state.value.isPaused)
+        assertTrue(viewModel.state.value.isControlsVisible)
+    }
+
+    @Test
+    fun pausedSessionKeepsTransportOverlayLockedUntilResumed() {
+        val routine = samplePersistedRoutine(exercises = listOf(bilateralFirstDetail()))
+        val viewModel = createPlayerViewModel(
+            routineRepository = FakeRoutineRepository(listOf(routine)),
+        )
+
+        viewModel.onIntent(GuidedSessionPlayerIntent.SkipBreak)
+        assertFalse(viewModel.state.value.isControlsVisible)
+
+        viewModel.onIntent(GuidedSessionPlayerIntent.ToggleControls)
+        assertTrue(viewModel.state.value.isControlsVisible)
+
+        viewModel.onIntent(GuidedSessionPlayerIntent.TogglePause)
+        assertTrue(viewModel.state.value.isPaused)
+        assertTrue(viewModel.state.value.isControlsVisible)
+
+        // Tapping stage or triggering auto-hide while paused must not dismiss the overlay
+        viewModel.onIntent(GuidedSessionPlayerIntent.ToggleControls)
+        assertTrue(viewModel.state.value.isControlsVisible)
+        viewModel.onIntent(GuidedSessionPlayerIntent.HideControls)
+        assertTrue(viewModel.state.value.isControlsVisible)
+
+        // Resuming immediately dismisses the overlay and allows toggling controls again
+        viewModel.onIntent(GuidedSessionPlayerIntent.TogglePause)
+        assertFalse(viewModel.state.value.isPaused)
+        assertFalse(viewModel.state.value.isControlsVisible)
+        viewModel.onIntent(GuidedSessionPlayerIntent.ToggleControls)
+        assertTrue(viewModel.state.value.isControlsVisible)
+        viewModel.onIntent(GuidedSessionPlayerIntent.ToggleControls)
+        assertFalse(viewModel.state.value.isControlsVisible)
+    }
+
+    @Test
+    fun requestingEarlyExitAutoPausesAndRestoresStateOnDismissOrExitsWithoutLoggingOnConfirm() = runTest {
+        val fakeSessionLogRepository = FakeSessionLogRepository()
+        val fakeAudio = FakeAudioCueService()
+        val viewModel = createPlayerViewModel(
+            routineRepository = FakeRoutineRepository(listOf(samplePersistedRoutine())),
+            sessionLogRepository = fakeSessionLogRepository,
+            audioCueService = fakeAudio,
+            userPreferencesRepository = FakeUserPreferencesRepository(
+                initialPreferences = UserPreferences(
+                    backgroundAudioMode = BackgroundAudioMode.BUILT_IN_CALM_AMBIENT,
+                ),
+            ),
+        )
+
+        viewModel.onIntent(GuidedSessionPlayerIntent.SkipBreak)
+        assertFalse(viewModel.state.value.isPaused)
+        assertTrue(fakeAudio.isAmbientEnabled)
+
+        // Request exit while playing -> auto-pauses, stops ambient, opens dialog
+        viewModel.onIntent(GuidedSessionPlayerIntent.RequestExitSession)
+        assertTrue(viewModel.state.value.isExitConfirmationVisible)
+        assertTrue(viewModel.state.value.isPaused)
+        assertFalse(viewModel.state.value.isControlsVisible)
+        assertFalse(fakeAudio.isAmbientEnabled)
+
+        // Keep Going -> restores playing state & ambient
+        viewModel.onIntent(GuidedSessionPlayerIntent.DismissExitConfirmation)
+        assertFalse(viewModel.state.value.isExitConfirmationVisible)
+        assertFalse(viewModel.state.value.isPaused)
+        assertFalse(viewModel.state.value.isControlsVisible)
+        assertTrue(fakeAudio.isAmbientEnabled)
+
+        // Pause first, then request exit -> dismissing restores paused locked overlay
+        viewModel.onIntent(GuidedSessionPlayerIntent.TogglePause)
+        assertTrue(viewModel.state.value.isPaused)
+        assertTrue(viewModel.state.value.isControlsVisible)
+
+        viewModel.onIntent(GuidedSessionPlayerIntent.RequestExitSession)
+        assertTrue(viewModel.state.value.isExitConfirmationVisible)
+        assertFalse(viewModel.state.value.isControlsVisible)
+
+        viewModel.onIntent(GuidedSessionPlayerIntent.DismissExitConfirmation)
+        assertFalse(viewModel.state.value.isExitConfirmationVisible)
+        assertTrue(viewModel.state.value.isPaused)
+        assertTrue(viewModel.state.value.isControlsVisible)
+
+        // Confirming End Session emits NavigateBack without logging a completed session
+        viewModel.onIntent(GuidedSessionPlayerIntent.RequestExitSession)
+        viewModel.onIntent(GuidedSessionPlayerIntent.ExitSession)
+        assertEquals(GuidedSessionPlayerEffect.NavigateBack, viewModel.effects.first())
+        assertTrue(fakeSessionLogRepository.recordedSessions.isEmpty())
     }
 
     @Test

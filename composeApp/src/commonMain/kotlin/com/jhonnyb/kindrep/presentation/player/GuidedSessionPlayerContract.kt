@@ -31,6 +31,7 @@ data class GuidedSessionPlayerState(
     val isBetweenSetsBreak: Boolean = false,
     val isPaused: Boolean = false,
     val isInfoSheetVisible: Boolean = false,
+    val isExitConfirmationVisible: Boolean = false,
     val isControlsVisible: Boolean = true,
     val isBuiltInAmbientEnabled: Boolean = false,
     val breakDurationSeconds: Int = DEFAULT_BREAK_SECONDS,
@@ -212,6 +213,8 @@ sealed interface GuidedSessionPlayerIntent {
 
     data object TickTimerSecond : GuidedSessionPlayerIntent
     data class ActiveCountdownSecond(val remainingSeconds: Int) : GuidedSessionPlayerIntent
+    data object RequestExitSession : GuidedSessionPlayerIntent
+    data object DismissExitConfirmation : GuidedSessionPlayerIntent
     data object ExitSession : GuidedSessionPlayerIntent
 }
 

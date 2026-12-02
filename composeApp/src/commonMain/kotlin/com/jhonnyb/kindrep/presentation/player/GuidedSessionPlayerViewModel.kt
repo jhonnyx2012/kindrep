@@ -58,6 +58,7 @@ class GuidedSessionPlayerViewModel(
     private var sessionStartedAtEpochMilliseconds: Long = 0L
     private var hasFinishedSession: Boolean = false
     private var wasPausedBeforeInfoSheet: Boolean = false
+    private var wasPausedBeforeExitConfirmation: Boolean = false
     private var lastPhaseChangeMilliseconds: Long =
         -GuidedSessionPlayerState.MINIMUM_PHASE_CHANGE_INTERVAL_MILLISECONDS
     private val exerciseRecordsByIndex: MutableMap<Int, ExerciseCompletionRecord> = mutableMapOf()
@@ -72,6 +73,10 @@ class GuidedSessionPlayerViewModel(
             effectChannel.trySend(GuidedSessionPlayerEffect.NavigateBack)
             return
         }
+        if (intent is GuidedSessionPlayerIntent.RequestExitSession && !isSessionReady()) {
+            effectChannel.trySend(GuidedSessionPlayerEffect.NavigateBack)
+            return
+        }
         if (!isSessionReady()) return
 
         when (intent) {
@@ -83,6 +88,8 @@ class GuidedSessionPlayerViewModel(
             GuidedSessionPlayerIntent.ToggleBackgroundAmbient -> handleToggleBackgroundAmbient()
             GuidedSessionPlayerIntent.OpenInfoSheet -> handleOpenInfoSheet()
             GuidedSessionPlayerIntent.DismissInfoSheet -> handleDismissInfoSheet()
+            GuidedSessionPlayerIntent.RequestExitSession -> handleRequestExitSession()
+            GuidedSessionPlayerIntent.DismissExitConfirmation -> handleDismissExitConfirmation()
             GuidedSessionPlayerIntent.AddBreakTime -> handleAddBreakTime()
             GuidedSessionPlayerIntent.SkipBreak -> handleStartActiveExercise(playSkipVoiceCue = true)
             GuidedSessionPlayerIntent.StartNextSide -> handleStartActiveExercise(playSkipVoiceCue = true)
@@ -194,7 +201,7 @@ class GuidedSessionPlayerViewModel(
             val nextPaused = !currentState.isPaused
             currentState.copy(
                 isPaused = nextPaused,
-                isControlsVisible = if (nextPaused) true else currentState.isControlsVisible,
+                isControlsVisible = nextPaused,
             )
         }
         syncAmbientPlayback()
@@ -265,7 +272,16 @@ class GuidedSessionPlayerViewModel(
 
     private fun handleToggleControls() {
         val currentState = mutableState.value
-        if (currentState.mode != GuidedPlayerMode.ACTIVE || currentState.isInfoSheetVisible) {
+        if (currentState.mode != GuidedPlayerMode.ACTIVE ||
+            currentState.isInfoSheetVisible ||
+            currentState.isExitConfirmationVisible
+        ) {
+            return
+        }
+        if (currentState.isPaused) {
+            if (!currentState.isControlsVisible) {
+                mutableState.update { it.copy(isControlsVisible = true) }
+            }
             return
         }
         mutableState.update { it.copy(isControlsVisible = !it.isControlsVisible) }
@@ -273,13 +289,15 @@ class GuidedSessionPlayerViewModel(
 
     private fun handleHideControls() {
         val currentState = mutableState.value
-        if (currentState.isPaused || currentState.isInfoSheetVisible) return
+        if (currentState.isPaused || currentState.isInfoSheetVisible || currentState.isExitConfirmationVisible) {
+            return
+        }
         mutableState.update { it.copy(isControlsVisible = false) }
     }
 
     private fun handleOpenInfoSheet() {
         val currentState = mutableState.value
-        if (currentState.isInfoSheetVisible) return
+        if (currentState.isInfoSheetVisible || currentState.isExitConfirmationVisible) return
         wasPausedBeforeInfoSheet = currentState.isPaused
         mutableState.update {
             it.copy(
@@ -298,6 +316,35 @@ class GuidedSessionPlayerViewModel(
             it.copy(
                 isPaused = wasPausedBeforeInfoSheet,
                 isInfoSheetVisible = false,
+                isControlsVisible = wasPausedBeforeInfoSheet,
+            )
+        }
+        syncAmbientPlayback()
+    }
+
+    private fun handleRequestExitSession() {
+        val currentState = mutableState.value
+        if (currentState.isExitConfirmationVisible) return
+        wasPausedBeforeExitConfirmation = currentState.isPaused
+        mutableState.update {
+            it.copy(
+                isPaused = true,
+                isExitConfirmationVisible = true,
+                isInfoSheetVisible = false,
+                isControlsVisible = false,
+            )
+        }
+        syncAmbientPlayback()
+    }
+
+    private fun handleDismissExitConfirmation() {
+        val currentState = mutableState.value
+        if (!currentState.isExitConfirmationVisible) return
+        mutableState.update {
+            it.copy(
+                isPaused = wasPausedBeforeExitConfirmation,
+                isExitConfirmationVisible = false,
+                isControlsVisible = wasPausedBeforeExitConfirmation,
             )
         }
         syncAmbientPlayback()
@@ -413,6 +460,7 @@ class GuidedSessionPlayerViewModel(
 
     private fun handleTickTimerSecond() {
         val currentState = mutableState.value
+        if (currentState.isExitConfirmationVisible || currentState.isInfoSheetVisible) return
         when (currentState.mode) {
             GuidedPlayerMode.SWITCH_SIDES -> {
                 val nextRemaining = currentState.remainingSwitchSidesSeconds - 1

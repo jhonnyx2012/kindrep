@@ -10,36 +10,34 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -55,22 +53,13 @@ import com.jhonnyb.kindrep.domain.model.ExercisePhase
 import com.jhonnyb.kindrep.domain.model.ExerciseSide
 import com.jhonnyb.kindrep.domain.model.RoutineOverview
 import com.jhonnyb.kindrep.generated.resources.Res
-import com.jhonnyb.kindrep.generated.resources.player_ambient_off
-import com.jhonnyb.kindrep.generated.resources.player_ambient_on
 import com.jhonnyb.kindrep.generated.resources.player_break_seconds_format
-import com.jhonnyb.kindrep.generated.resources.player_exit_action
 import com.jhonnyb.kindrep.generated.resources.player_hold_seconds_suffix
-import com.jhonnyb.kindrep.generated.resources.player_info_action
 import com.jhonnyb.kindrep.generated.resources.player_left_side
-import com.jhonnyb.kindrep.generated.resources.player_next_action
-import com.jhonnyb.kindrep.generated.resources.player_pause_action
-import com.jhonnyb.kindrep.generated.resources.player_previous_action
 import com.jhonnyb.kindrep.generated.resources.player_reps_target_format
-import com.jhonnyb.kindrep.generated.resources.player_resume_action
 import com.jhonnyb.kindrep.generated.resources.player_right_side
 import com.jhonnyb.kindrep.generated.resources.player_session_remaining_format
 import com.jhonnyb.kindrep.generated.resources.player_set_pill_format
-import com.jhonnyb.kindrep.presentation.player.GuidedSessionPlayerIntent
 import com.jhonnyb.kindrep.presentation.player.GuidedSessionPlayerState
 import com.jhonnyb.kindrep.ui.animation.ExerciseChoreographyCatalog
 import com.jhonnyb.kindrep.ui.animation.ExerciseCopyCatalog
@@ -92,9 +81,11 @@ private val ExerciseCountdownRingStroke = Stroke(width = 5.0f, cap = StrokeCap.R
 fun ActiveDistanceModeHud(
     state: GuidedSessionPlayerState,
     exerciseCopy: ExerciseCopyResources,
-    remainingSessionSeconds: Int,
-    remainingActiveSideSeconds: Float,
+    remainingSessionSecondsProvider: () -> Int,
+    remainingActiveSideSecondsProvider: () -> Float,
+    isControlsOverlayVisible: Boolean = false,
     isBetweenSetsRest: Boolean = false,
+    adaptiveMetrics: PlayerAdaptiveMetrics = PlayerAdaptiveMetrics.CompactDefault,
     modifier: Modifier = Modifier,
 ) {
     val palette = LocalKindrepPalette.current
@@ -107,62 +98,79 @@ fun ActiveDistanceModeHud(
         },
     )
 
+    val hudYieldProgressState = animateFloatAsState(
+        targetValue = if (isControlsOverlayVisible) 1f else 0f,
+        animationSpec = if (isControlsOverlayVisible) {
+            tween(durationMillis = 460, easing = FastOutSlowInEasing)
+        } else {
+            tween(durationMillis = 600, delayMillis = 140, easing = FastOutSlowInEasing)
+        },
+        label = "HudOverlayYield",
+    )
+
     Box(
         modifier = modifier
             .fillMaxSize()
-            .padding(horizontal = 24.dp, vertical = 28.dp),
+            .padding(horizontal = adaptiveMetrics.horizontalPadding),
     ) {
         Row(
             modifier = Modifier
                 .align(Alignment.TopStart)
                 .fillMaxWidth()
-                .padding(top = 4.dp),
+                .padding(top = adaptiveMetrics.headerTopPadding)
+                .height(adaptiveMetrics.headerRowHeight),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Text(
                 text = stringResource(exerciseCopy.title),
-                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                style = MaterialTheme.typography.titleLarge.copy(
+                    fontSize = adaptiveMetrics.titleFontSize,
+                    lineHeight = adaptiveMetrics.titleFontSize * 1.15f,
+                    fontWeight = FontWeight.Bold,
+                ),
                 color = palette.textPrimary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier
+                    .weight(1f)
+                    .graphicsLayer {
+                        translationX = adaptiveMetrics.titleShiftWhenOverlayOpen.toPx() * hudYieldProgressState.value
+                    },
             )
-            Text(
-                text = stringResource(
-                    Res.string.player_session_remaining_format,
-                    formatMinuteSecondDuration(remainingSessionSeconds),
-                ),
-                style = MaterialTheme.typography.titleLarge.copy(
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    fontFeatureSettings = "tnum",
-                ),
-                color = palette.textPrimary,
+            SessionRemainingTimeText(
+                remainingSessionSecondsProvider = remainingSessionSecondsProvider,
+                hudYieldProgressState = hudYieldProgressState,
+                adaptiveMetrics = adaptiveMetrics,
             )
         }
 
-        AnimatedVisibility(
-            visible = !isBetweenSetsRest && remainingActiveSideSeconds > 0.01f,
-            enter = fadeIn(tween(260)),
-            exit = fadeOut(tween(220)),
+        ActiveSideCountdownRingSlot(
+            isBetweenSetsRest = isBetweenSetsRest,
+            remainingActiveSideSecondsProvider = remainingActiveSideSecondsProvider,
+            totalDurationSeconds = totalActiveSideSeconds,
+            hudYieldProgressState = hudYieldProgressState,
+            adaptiveMetrics = adaptiveMetrics,
             modifier = Modifier
                 .align(Alignment.TopEnd)
-                .padding(top = 42.dp),
-        ) {
-            ExerciseCountdownRing(
-                remainingSeconds = remainingActiveSideSeconds,
-                totalDurationSeconds = totalActiveSideSeconds,
-            )
-        }
+                .padding(top = adaptiveMetrics.headerTopPadding + adaptiveMetrics.headerRowHeight + 8.dp),
+        )
 
         AnimatedVisibility(
             visible = !isBetweenSetsRest,
-            enter = fadeIn(tween(260)),
-            exit = fadeOut(tween(220)),
+            enter = fadeIn(tween(380, easing = FastOutSlowInEasing)) +
+                slideInVertically(spring(dampingRatio = 0.80f, stiffness = 115f)) { it / 3 },
+            exit = fadeOut(tween(320, easing = FastOutSlowInEasing)) +
+                slideOutVertically(tween(360, easing = FastOutSlowInEasing)) { it / 3 },
             modifier = Modifier
                 .align(Alignment.BottomStart)
-                .fillMaxWidth(),
+                .fillMaxWidth()
+                .padding(bottom = adaptiveMetrics.bottomHudPadding)
+                .graphicsLayer {
+                    val yield = hudYieldProgressState.value
+                    alpha = 1f - 0.62f * yield
+                    translationY = 4.dp.toPx() * yield
+                },
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -177,14 +185,19 @@ fun ActiveDistanceModeHud(
                         phase = state.currentPhase,
                         phaseLabel = stringResource(exerciseCopy.phaseLabel(state.currentPhase)),
                         remainingHoldSeconds = state.remainingHoldSeconds,
+                        adaptiveMetrics = adaptiveMetrics,
                     )
                     Text(
                         text = stringResource(exerciseCopy.steadyFormCue),
-                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
-                        color = palette.textMuted,
-                        maxLines = 1,
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            fontSize = adaptiveMetrics.steadyFormCueFontSize,
+                            lineHeight = adaptiveMetrics.steadyFormCueLineHeight,
+                            fontWeight = FontWeight.SemiBold,
+                        ),
+                        color = palette.textPrimary.copy(alpha = if (palette.isDark) 0.88f else 0.82f),
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(start = 18.dp),
+                        modifier = Modifier.padding(start = adaptiveMetrics.phaseIndicatorDotSize + 8.dp),
                     )
                 }
 
@@ -200,7 +213,10 @@ fun ActiveDistanceModeHud(
                             if (state.currentExercise.isBilateral) {
                                 Text(
                                     text = sideName,
-                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                    style = MaterialTheme.typography.labelMedium.copy(
+                                        fontSize = adaptiveMetrics.pillFontSize,
+                                        fontWeight = FontWeight.Bold,
+                                    ),
                                     color = palette.secondary,
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(50))
@@ -216,6 +232,7 @@ fun ActiveDistanceModeHud(
                                         state.currentExercise.sets,
                                     ),
                                     style = MaterialTheme.typography.labelMedium.copy(
+                                        fontSize = adaptiveMetrics.pillFontSize,
                                         fontWeight = FontWeight.Bold,
                                         fontFeatureSettings = "tnum",
                                     ),
@@ -233,6 +250,7 @@ fun ActiveDistanceModeHud(
                     RepetitionCounterReadout(
                         currentRepetition = state.currentRepetition,
                         targetRepetitions = state.currentExercise.targetRepetitions,
+                        adaptiveMetrics = adaptiveMetrics,
                     )
                 }
             }
@@ -241,150 +259,70 @@ fun ActiveDistanceModeHud(
 }
 
 @Composable
-fun AutoHidingTransportOverlay(
-    isPaused: Boolean,
-    isBuiltInAmbientEnabled: Boolean = false,
-    onIntent: (GuidedSessionPlayerIntent) -> Unit,
+private fun SessionRemainingTimeText(
+    remainingSessionSecondsProvider: () -> Int,
+    hudYieldProgressState: State<Float>,
+    adaptiveMetrics: PlayerAdaptiveMetrics,
     modifier: Modifier = Modifier,
 ) {
     val palette = LocalKindrepPalette.current
-    val scrimColor = if (palette.isDark) {
-        palette.canvas.copy(alpha = 0.52f)
-    } else {
-        palette.textPrimary.copy(alpha = 0.16f)
+    val remainingSeconds by remember(remainingSessionSecondsProvider) {
+        derivedStateOf { remainingSessionSecondsProvider() }
     }
 
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(scrimColor)
-            .padding(horizontal = 24.dp, vertical = 26.dp),
+    Text(
+        text = stringResource(
+            Res.string.player_session_remaining_format,
+            formatMinuteSecondDuration(remainingSeconds),
+        ),
+        style = MaterialTheme.typography.titleLarge.copy(
+            fontSize = adaptiveMetrics.sessionRemainingFontSize,
+            fontWeight = FontWeight.SemiBold,
+            fontFeatureSettings = "tnum",
+        ),
+        color = palette.textPrimary,
+        modifier = modifier.graphicsLayer {
+            val yield = hudYieldProgressState.value
+            alpha = 1f - yield
+            translationY = -14.dp.toPx() * yield
+            val scale = 1f - 0.08f * yield
+            scaleX = scale
+            scaleY = scale
+        },
+    )
+}
+
+@Composable
+private fun ActiveSideCountdownRingSlot(
+    isBetweenSetsRest: Boolean,
+    remainingActiveSideSecondsProvider: () -> Float,
+    totalDurationSeconds: Float,
+    hudYieldProgressState: State<Float>,
+    adaptiveMetrics: PlayerAdaptiveMetrics,
+    modifier: Modifier = Modifier,
+) {
+    val hasRemainingTime by remember(remainingActiveSideSecondsProvider) {
+        derivedStateOf { remainingActiveSideSecondsProvider() > 0.01f }
+    }
+
+    AnimatedVisibility(
+        visible = !isBetweenSetsRest && hasRemainingTime,
+        enter = fadeIn(tween(260)),
+        exit = fadeOut(tween(220)),
+        modifier = modifier.graphicsLayer {
+            val yield = hudYieldProgressState.value
+            alpha = 1f - yield
+            translationY = -14.dp.toPx() * yield
+            val scale = 1f - 0.08f * yield
+            scaleX = scale
+            scaleY = scale
+        },
     ) {
-        Row(
-            modifier = Modifier.align(Alignment.TopEnd),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            OutlinedButton(
-                onClick = { onIntent(GuidedSessionPlayerIntent.ExitSession) },
-                shape = CircleShape,
-                border = BorderStroke(1.dp, palette.border),
-                colors = ButtonDefaults.outlinedButtonColors(
-                    containerColor = palette.surface.copy(alpha = 0.94f),
-                    contentColor = palette.textPrimary,
-                ),
-                contentPadding = PaddingValues(0.dp),
-                modifier = Modifier.size(44.dp),
-            ) {
-                Text(
-                    text = stringResource(Res.string.player_exit_action),
-                    style = MaterialTheme.typography.titleMedium,
-                )
-            }
-            OutlinedButton(
-                onClick = { onIntent(GuidedSessionPlayerIntent.ToggleBackgroundAmbient) },
-                shape = RoundedCornerShape(22.dp),
-                border = BorderStroke(
-                    width = 1.dp,
-                    color = if (isBuiltInAmbientEnabled) palette.primary else palette.border,
-                ),
-                colors = ButtonDefaults.outlinedButtonColors(
-                    containerColor = if (isBuiltInAmbientEnabled) {
-                        palette.primarySoft.copy(alpha = 0.96f)
-                    } else {
-                        palette.surface.copy(alpha = 0.94f)
-                    },
-                    contentColor = if (isBuiltInAmbientEnabled) {
-                        palette.primary
-                    } else {
-                        palette.textPrimary
-                    },
-                ),
-                modifier = Modifier.height(44.dp),
-            ) {
-                Text(
-                    text = stringResource(
-                        if (isBuiltInAmbientEnabled) {
-                            Res.string.player_ambient_on
-                        } else {
-                            Res.string.player_ambient_off
-                        },
-                    ),
-                    style = MaterialTheme.typography.labelLarge,
-                )
-            }
-            OutlinedButton(
-                onClick = { onIntent(GuidedSessionPlayerIntent.OpenInfoSheet) },
-                shape = RoundedCornerShape(22.dp),
-                border = BorderStroke(1.dp, palette.border),
-                colors = ButtonDefaults.outlinedButtonColors(
-                    containerColor = palette.surface.copy(alpha = 0.94f),
-                    contentColor = palette.textPrimary,
-                ),
-                modifier = Modifier.height(44.dp),
-            ) {
-                Text(
-                    text = stringResource(Res.string.player_info_action),
-                    style = MaterialTheme.typography.labelLarge,
-                )
-            }
-        }
-
-        Row(
-            modifier = Modifier.align(Alignment.Center),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            OutlinedButton(
-                onClick = { onIntent(GuidedSessionPlayerIntent.PreviousExercise) },
-                shape = RoundedCornerShape(14.dp),
-                border = BorderStroke(1.dp, palette.border),
-                colors = ButtonDefaults.outlinedButtonColors(
-                    containerColor = palette.surface.copy(alpha = 0.94f),
-                    contentColor = palette.textPrimary,
-                ),
-                modifier = Modifier.height(54.dp),
-            ) {
-                Text(
-                    text = stringResource(Res.string.player_previous_action),
-                    style = MaterialTheme.typography.labelLarge,
-                )
-            }
-
-            Button(
-                onClick = { onIntent(GuidedSessionPlayerIntent.TogglePause) },
-                shape = RoundedCornerShape(14.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = palette.primary,
-                    contentColor = palette.onPrimary,
-                ),
-                modifier = Modifier
-                    .widthIn(min = 132.dp)
-                    .height(54.dp),
-            ) {
-                Text(
-                    text = stringResource(
-                        if (isPaused) Res.string.player_resume_action else Res.string.player_pause_action,
-                    ),
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                )
-            }
-
-            OutlinedButton(
-                onClick = { onIntent(GuidedSessionPlayerIntent.NextExercise) },
-                shape = RoundedCornerShape(14.dp),
-                border = BorderStroke(1.dp, palette.border),
-                colors = ButtonDefaults.outlinedButtonColors(
-                    containerColor = palette.surface.copy(alpha = 0.94f),
-                    contentColor = palette.textPrimary,
-                ),
-                modifier = Modifier.height(54.dp),
-            ) {
-                Text(
-                    text = stringResource(Res.string.player_next_action),
-                    style = MaterialTheme.typography.labelLarge,
-                )
-            }
-        }
+        ExerciseCountdownRing(
+            remainingSecondsProvider = remainingActiveSideSecondsProvider,
+            totalDurationSeconds = totalDurationSeconds,
+            adaptiveMetrics = adaptiveMetrics,
+        )
     }
 }
 
@@ -393,6 +331,7 @@ private fun PhaseHeadlineRow(
     phase: ExercisePhase,
     phaseLabel: String,
     remainingHoldSeconds: Int,
+    adaptiveMetrics: PlayerAdaptiveMetrics,
 ) {
     val palette = LocalKindrepPalette.current
     val indicatorColor by animateColorAsState(
@@ -407,7 +346,7 @@ private fun PhaseHeadlineRow(
     ) {
         Box(
             modifier = Modifier
-                .size(10.dp)
+                .size(adaptiveMetrics.phaseIndicatorDotSize)
                 .clip(CircleShape)
                 .background(indicatorColor),
         )
@@ -424,7 +363,8 @@ private fun PhaseHeadlineRow(
             Text(
                 text = displayedLabel,
                 style = MaterialTheme.typography.headlineSmall.copy(
-                    fontSize = 24.sp,
+                    fontSize = adaptiveMetrics.phaseHeadlineFontSize,
+                    lineHeight = adaptiveMetrics.phaseHeadlineFontSize * 1.15f,
                     fontWeight = FontWeight.Bold,
                 ),
                 color = palette.textPrimary,
@@ -435,7 +375,8 @@ private fun PhaseHeadlineRow(
             Text(
                 text = stringResource(Res.string.player_hold_seconds_suffix, remainingHoldSeconds),
                 style = MaterialTheme.typography.headlineSmall.copy(
-                    fontSize = 24.sp,
+                    fontSize = adaptiveMetrics.phaseHeadlineFontSize,
+                    lineHeight = adaptiveMetrics.phaseHeadlineFontSize * 1.15f,
                     fontWeight = FontWeight.Bold,
                     fontFeatureSettings = "tnum",
                 ),
@@ -450,6 +391,7 @@ private fun PhaseHeadlineRow(
 private fun RepetitionCounterReadout(
     currentRepetition: Int,
     targetRepetitions: Int,
+    adaptiveMetrics: PlayerAdaptiveMetrics,
 ) {
     val palette = LocalKindrepPalette.current
 
@@ -472,8 +414,8 @@ private fun RepetitionCounterReadout(
             Text(
                 text = displayedRep.toString(),
                 style = MaterialTheme.typography.displayLarge.copy(
-                    fontSize = 52.sp,
-                    lineHeight = 52.sp,
+                    fontSize = adaptiveMetrics.repCounterFontSize,
+                    lineHeight = adaptiveMetrics.repCounterFontSize,
                     fontWeight = FontWeight.Bold,
                     fontFeatureSettings = "tnum",
                 ),
@@ -483,7 +425,7 @@ private fun RepetitionCounterReadout(
         Text(
             text = stringResource(Res.string.player_reps_target_format, targetRepetitions),
             style = MaterialTheme.typography.titleLarge.copy(
-                fontSize = 21.sp,
+                fontSize = adaptiveMetrics.repTargetFontSize,
                 fontWeight = FontWeight.SemiBold,
                 fontFeatureSettings = "tnum",
             ),
@@ -494,22 +436,25 @@ private fun RepetitionCounterReadout(
 
 @Composable
 private fun ExerciseCountdownRing(
-    remainingSeconds: Float,
+    remainingSecondsProvider: () -> Float,
     totalDurationSeconds: Float,
+    adaptiveMetrics: PlayerAdaptiveMetrics,
     modifier: Modifier = Modifier,
 ) {
     val palette = LocalKindrepPalette.current
     val safeTotal = totalDurationSeconds.coerceAtLeast(1f)
-    val clampedRemaining = remainingSeconds.coerceIn(0f, safeTotal)
-    val isFinalThreeSeconds = clampedRemaining <= FINAL_COUNTDOWN_WINDOW_SECONDS
-    val sweepFraction = if (isFinalThreeSeconds) {
-        (clampedRemaining / FINAL_COUNTDOWN_WINDOW_SECONDS).coerceIn(0f, 1f)
-    } else {
-        (clampedRemaining / safeTotal).coerceIn(0f, 1f)
+    val isFinalThreeSeconds by remember(remainingSecondsProvider, safeTotal) {
+        derivedStateOf {
+            remainingSecondsProvider().coerceIn(0f, safeTotal) <= FINAL_COUNTDOWN_WINDOW_SECONDS
+        }
     }
-    val displayedSecond = ceil(clampedRemaining).toInt().coerceAtLeast(1)
+    val displayedSecond by remember(remainingSecondsProvider, safeTotal) {
+        derivedStateOf {
+            ceil(remainingSecondsProvider().coerceIn(0f, safeTotal)).toInt().coerceAtLeast(1)
+        }
+    }
 
-    val ringScale by animateFloatAsState(
+    val ringScaleState = animateFloatAsState(
         targetValue = if (isFinalThreeSeconds) 1.12f else 1.0f,
         animationSpec = tween(durationMillis = 340, easing = FastOutSlowInEasing),
         label = "ExerciseRingScale",
@@ -530,7 +475,7 @@ private fun ExerciseCountdownRing(
         label = "ExerciseRingDigitColor",
     )
 
-    val pulseProgress = if (isFinalThreeSeconds) {
+    val pulseProgressState: State<Float>? = if (isFinalThreeSeconds) {
         val transition = rememberInfiniteTransition(label = "ExerciseRingFinishPulse")
         transition.animateFloat(
             initialValue = 0f,
@@ -540,22 +485,24 @@ private fun ExerciseCountdownRing(
                 repeatMode = RepeatMode.Restart,
             ),
             label = "ExerciseRingPulseProgress",
-        ).value
+        )
     } else {
-        0f
+        null
     }
 
     Box(
         modifier = modifier
-            .size(62.dp)
+            .size(adaptiveMetrics.countdownRingSize)
             .graphicsLayer {
-                scaleX = ringScale
-                scaleY = ringScale
+                val scale = ringScaleState.value
+                scaleX = scale
+                scaleY = scale
             },
         contentAlignment = Alignment.Center,
     ) {
-        if (isFinalThreeSeconds) {
+        if (pulseProgressState != null) {
             Canvas(modifier = Modifier.fillMaxSize()) {
+                val pulseProgress = pulseProgressState.value
                 val baseRadius = size.minDimension / 2f
                 val pulseRadius = baseRadius + 10.dp.toPx() * pulseProgress
                 drawCircle(
@@ -577,6 +524,12 @@ private fun ExerciseCountdownRing(
                     .fillMaxSize()
                     .padding(4.dp),
             ) {
+                val clampedRemaining = remainingSecondsProvider().coerceIn(0f, safeTotal)
+                val sweepFraction = if (clampedRemaining <= FINAL_COUNTDOWN_WINDOW_SECONDS) {
+                    (clampedRemaining / FINAL_COUNTDOWN_WINDOW_SECONDS).coerceIn(0f, 1f)
+                } else {
+                    (clampedRemaining / safeTotal).coerceIn(0f, 1f)
+                }
                 drawArc(
                     color = palette.matFill,
                     startAngle = 0f,
@@ -599,7 +552,11 @@ private fun ExerciseCountdownRing(
                     stringResource(Res.string.player_break_seconds_format, displayedSecond)
                 },
                 style = MaterialTheme.typography.headlineSmall.copy(
-                    fontSize = if (isFinalThreeSeconds) 24.sp else 17.sp,
+                    fontSize = if (isFinalThreeSeconds) {
+                        adaptiveMetrics.countdownRingFinalFontSize
+                    } else {
+                        adaptiveMetrics.countdownRingRegularFontSize
+                    },
                     fontWeight = FontWeight.Bold,
                     fontFeatureSettings = "tnum",
                 ),
@@ -628,8 +585,8 @@ private fun ActiveDistanceModeHudPreview() {
                 currentExerciseIndex = 1,
             ),
             exerciseCopy = ExerciseCopyCatalog.resolve(ExerciseMediaKeys.BIRD_DOG),
-            remainingSessionSeconds = 462,
-            remainingActiveSideSeconds = 2.4f,
+            remainingSessionSecondsProvider = { 462 },
+            remainingActiveSideSecondsProvider = { 2.4f },
         )
     }
 }

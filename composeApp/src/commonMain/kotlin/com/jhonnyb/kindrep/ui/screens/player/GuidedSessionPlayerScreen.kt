@@ -3,14 +3,17 @@ package com.jhonnyb.kindrep.ui.screens.player
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -21,7 +24,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -36,7 +38,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -48,10 +49,9 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.jhonnyb.kindrep.domain.model.ExercisePhase
@@ -59,32 +59,28 @@ import com.jhonnyb.kindrep.domain.model.ExerciseSide
 import com.jhonnyb.kindrep.domain.model.RoutineOverview
 import com.jhonnyb.kindrep.domain.usecase.ExercisePoseEvaluator
 import com.jhonnyb.kindrep.generated.resources.Res
-import com.jhonnyb.kindrep.generated.resources.player_break_add_five_seconds
-import com.jhonnyb.kindrep.generated.resources.player_break_label
-import com.jhonnyb.kindrep.generated.resources.player_break_meta_format
-import com.jhonnyb.kindrep.generated.resources.player_break_meta_single_set_format
-import com.jhonnyb.kindrep.generated.resources.player_break_seconds_format
-import com.jhonnyb.kindrep.generated.resources.player_break_skip_action
 import com.jhonnyb.kindrep.generated.resources.player_error_empty_body
 import com.jhonnyb.kindrep.generated.resources.player_error_empty_title
 import com.jhonnyb.kindrep.generated.resources.player_error_go_back_action
 import com.jhonnyb.kindrep.generated.resources.player_error_not_found_body
 import com.jhonnyb.kindrep.generated.resources.player_error_not_found_title
-import com.jhonnyb.kindrep.generated.resources.player_up_next_badge
 import com.jhonnyb.kindrep.platform.LoopingExerciseVideo
+import com.jhonnyb.kindrep.platform.PlayerBackHandlerEffect
 import com.jhonnyb.kindrep.presentation.player.GuidedPlayerMode
 import com.jhonnyb.kindrep.presentation.player.GuidedSessionLoadError
 import com.jhonnyb.kindrep.presentation.player.GuidedSessionPlayerIntent
 import com.jhonnyb.kindrep.presentation.player.GuidedSessionPlayerState
 import com.jhonnyb.kindrep.ui.animation.ExerciseChoreographyCatalog
 import com.jhonnyb.kindrep.ui.animation.ExerciseCopyCatalog
-import com.jhonnyb.kindrep.ui.animation.ExerciseCopyResources
 import com.jhonnyb.kindrep.ui.components.ActiveDistanceModeHud
 import com.jhonnyb.kindrep.ui.components.AutoHidingTransportOverlay
 import com.jhonnyb.kindrep.ui.components.BetweenSetsRestBottomStrip
 import com.jhonnyb.kindrep.ui.components.ExerciseAnimationStage
+import com.jhonnyb.kindrep.ui.components.PlayerAdaptiveMetrics
+import com.jhonnyb.kindrep.ui.components.SwitchSidesBottomStrip
+import com.jhonnyb.kindrep.ui.components.UpNextBreakPanel
+import com.jhonnyb.kindrep.ui.dialogs.EndSessionConfirmationDialog
 import com.jhonnyb.kindrep.ui.dialogs.ExerciseInfoSheetOverlay
-import com.jhonnyb.kindrep.ui.dialogs.SwitchSidesOverlayCard
 import com.jhonnyb.kindrep.ui.theme.KindrepTheme
 import com.jhonnyb.kindrep.ui.theme.LocalKindrepPalette
 import kotlinx.coroutines.delay
@@ -94,7 +90,6 @@ import kotlin.math.ceil
 private const val STAGE_MORPH_DURATION_MILLISECONDS = 560
 private const val CONTROLS_AUTO_HIDE_MILLISECONDS = 3_000L
 private const val TIMER_TICK_MILLISECONDS = 1_000L
-private val BreakRingStroke = Stroke(width = 6f, cap = StrokeCap.Round)
 
 @Composable
 fun GuidedSessionPlayerScreen(
@@ -131,15 +126,25 @@ fun GuidedSessionPlayerScreen(
         ExerciseCopyCatalog.resolve(activeExercise.mediaKey)
     }
 
+    PlayerBackHandlerEffect(enabled = true) {
+        when {
+            state.isInfoSheetVisible -> onIntent(GuidedSessionPlayerIntent.DismissInfoSheet)
+            state.isExitConfirmationVisible -> onIntent(GuidedSessionPlayerIntent.DismissExitConfirmation)
+            else -> onIntent(GuidedSessionPlayerIntent.RequestExitSession)
+        }
+    }
+
     LaunchedEffect(
         state.currentExerciseIndex,
         state.currentSide,
         state.mode,
         state.isPaused,
         state.isInfoSheetVisible,
+        state.isExitConfirmationVisible,
     ) {
-        val shouldAnimate = (state.mode == GuidedPlayerMode.ACTIVE && !state.isPaused && !state.isInfoSheetVisible) ||
-            state.mode == GuidedPlayerMode.BREAK
+        val isModalOpen = state.isInfoSheetVisible || state.isExitConfirmationVisible
+        val shouldAnimate = (state.mode == GuidedPlayerMode.ACTIVE && !state.isPaused && !isModalOpen) ||
+            (state.mode == GuidedPlayerMode.BREAK && !isModalOpen)
         if (!shouldAnimate) return@LaunchedEffect
 
         var previousFrameNanos = withFrameNanos { it }
@@ -202,8 +207,11 @@ fun GuidedSessionPlayerScreen(
         cycleProgressState.floatValue = 0f
     }
 
-    LaunchedEffect(state.mode, state.isPaused) {
-        if (state.mode == GuidedPlayerMode.BREAK || state.mode == GuidedPlayerMode.SWITCH_SIDES) {
+    LaunchedEffect(state.mode, state.isPaused, state.isInfoSheetVisible, state.isExitConfirmationVisible) {
+        if ((state.mode == GuidedPlayerMode.BREAK || state.mode == GuidedPlayerMode.SWITCH_SIDES) &&
+            !state.isInfoSheetVisible &&
+            !state.isExitConfirmationVisible
+        ) {
             while (true) {
                 delay(TIMER_TICK_MILLISECONDS)
                 onIntent(GuidedSessionPlayerIntent.TickTimerSecond)
@@ -219,114 +227,189 @@ fun GuidedSessionPlayerScreen(
     }
 
     val stageTapInteraction = remember { MutableInteractionSource() }
+    val isModalOverlayOpen = state.isInfoSheetVisible || state.isExitConfirmationVisible
+    val isControlsOverlayVisible = state.mode == GuidedPlayerMode.ACTIVE &&
+        state.isControlsVisible &&
+        !isModalOverlayOpen
 
-    val isVisualPlaying = (state.mode == GuidedPlayerMode.ACTIVE && !state.isPaused && !state.isInfoSheetVisible) ||
-        state.mode == GuidedPlayerMode.BREAK
+    val isVisualPlaying = (state.mode == GuidedPlayerMode.ACTIVE && !state.isPaused && !isModalOverlayOpen) ||
+        (state.mode == GuidedPlayerMode.BREAK && !isModalOverlayOpen)
+
+    val outerBackdropColor by animateColorAsState(
+        targetValue = if (state.isUpNextBreak) palette.canvas else palette.surfaceVariant,
+        animationSpec = tween(STAGE_MORPH_DURATION_MILLISECONDS, easing = FastOutSlowInEasing),
+        label = "PlayerEdgeToEdgeBackdrop",
+    )
 
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(palette.canvas)
-            .safeDrawingPadding()
+            .background(outerBackdropColor)
             .clickable(
                 interactionSource = stageTapInteraction,
                 indication = null,
                 onClick = { onIntent(GuidedSessionPlayerIntent.ToggleControls) },
             ),
     ) {
-        MorphingAnimationStageContainer(
-            isBreakMode = state.isUpNextBreak,
-            mediaKey = activeExercise.mediaKey,
-            localVideoPath = state.currentExerciseVideoPath,
-            isVisualPlaying = isVisualPlaying,
-            peakHoldRatio = activeExercise.peakHoldRatio,
-            activeSide = state.currentSide,
-            cycleProgressProvider = { cycleProgressState.floatValue },
-        )
-
-        SessionProgressSegmentsRow(
-            totalExercises = state.totalExercises,
-            currentExerciseIndex = state.currentExerciseIndex,
-            activeExerciseProgressProvider = {
-                state.currentExerciseProgressFraction(cycleProgressState.floatValue)
-            },
+        BoxWithConstraints(
             modifier = Modifier
-                .align(Alignment.TopCenter)
-                .fillMaxWidth()
-                .padding(horizontal = 24.dp, vertical = 14.dp),
-        )
-
-        AnimatedVisibility(
-            visible = state.mode == GuidedPlayerMode.ACTIVE || state.isBetweenSetsRest,
-            enter = fadeIn(tween(300)),
-            exit = fadeOut(tween(240)),
+                .fillMaxSize()
+                .safeDrawingPadding(),
         ) {
-            ActiveDistanceModeHud(
-                state = state,
-                exerciseCopy = exerciseCopy,
-                remainingSessionSeconds = state.remainingSessionSeconds(cycleProgressState.floatValue),
-                remainingActiveSideSeconds = state.remainingActiveSideSeconds(cycleProgressState.floatValue),
-                isBetweenSetsRest = state.isBetweenSetsRest,
+            val adaptiveMetrics = remember(maxWidth, maxHeight) {
+                PlayerAdaptiveMetrics.compute(viewportWidth = maxWidth, viewportHeight = maxHeight)
+            }
+
+            MorphingAnimationStageContainer(
+                fullWidth = maxWidth,
+                fullHeight = maxHeight,
+                adaptiveMetrics = adaptiveMetrics,
+                isBreakMode = state.isUpNextBreak,
+                mediaKey = activeExercise.mediaKey,
+                localVideoPath = state.currentExerciseVideoPath,
+                isVisualPlaying = isVisualPlaying,
+                peakHoldRatio = activeExercise.peakHoldRatio,
+                activeSide = state.currentSide,
+                cycleProgressProvider = { cycleProgressState.floatValue },
             )
-        }
 
-        AnimatedVisibility(
-            visible = state.mode == GuidedPlayerMode.ACTIVE && state.isControlsVisible && !state.isInfoSheetVisible,
-            enter = fadeIn(tween(260)),
-            exit = fadeOut(tween(260)),
-        ) {
+            SessionProgressSegmentsRow(
+                totalExercises = state.totalExercises,
+                currentExerciseIndex = state.currentExerciseIndex,
+                barHeight = adaptiveMetrics.progressBarHeight,
+                activeExerciseProgressProvider = {
+                    latestState.currentExerciseProgressFraction(cycleProgressState.floatValue)
+                },
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .padding(
+                        horizontal = adaptiveMetrics.horizontalPadding,
+                        vertical = adaptiveMetrics.progressTopPadding,
+                    ),
+            )
+
+            val isBottomTransitionStripVisible = state.isBetweenSetsRest ||
+                state.mode == GuidedPlayerMode.SWITCH_SIDES
+
+            AnimatedVisibility(
+                visible = (state.mode == GuidedPlayerMode.ACTIVE || isBottomTransitionStripVisible) &&
+                    !state.isInfoSheetVisible,
+                enter = fadeIn(tween(380, easing = FastOutSlowInEasing)),
+                exit = fadeOut(tween(320, easing = FastOutSlowInEasing)),
+            ) {
+                ActiveDistanceModeHud(
+                    state = state,
+                    exerciseCopy = exerciseCopy,
+                    remainingSessionSecondsProvider = {
+                        latestState.remainingSessionSeconds(cycleProgressState.floatValue)
+                    },
+                    remainingActiveSideSecondsProvider = {
+                        latestState.remainingActiveSideSeconds(cycleProgressState.floatValue)
+                    },
+                    isControlsOverlayVisible = isControlsOverlayVisible,
+                    isBetweenSetsRest = isBottomTransitionStripVisible,
+                    adaptiveMetrics = adaptiveMetrics,
+                )
+            }
+
             AutoHidingTransportOverlay(
+                isVisible = isControlsOverlayVisible,
                 isPaused = state.isPaused,
                 isBuiltInAmbientEnabled = state.isBuiltInAmbientEnabled,
                 onIntent = onIntent,
+                adaptiveMetrics = adaptiveMetrics,
             )
-        }
 
-        AnimatedVisibility(
-            visible = state.isBetweenSetsRest,
-            enter = fadeIn(tween(300)) + slideInVertically(tween(320, easing = FastOutSlowInEasing)) { it / 3 },
-            exit = fadeOut(tween(220)) + slideOutVertically(tween(220)) { it / 3 },
-            modifier = Modifier.align(Alignment.BottomCenter),
-        ) {
-            BetweenSetsRestBottomStrip(state = state, onIntent = onIntent)
-        }
+            AnimatedVisibility(
+                visible = state.isBetweenSetsRest,
+                enter = fadeIn(tween(380, easing = FastOutSlowInEasing)) +
+                    slideInVertically(spring(dampingRatio = 0.78f, stiffness = 115f)) { it } +
+                    scaleIn(spring(dampingRatio = 0.80f, stiffness = 115f), initialScale = 0.94f),
+                exit = fadeOut(tween(320, easing = FastOutSlowInEasing)) +
+                    slideOutVertically(tween(380, easing = FastOutSlowInEasing)) { it } +
+                    scaleOut(tween(340, easing = FastOutSlowInEasing), targetScale = 0.95f),
+                modifier = Modifier.align(Alignment.BottomCenter),
+            ) {
+                BetweenSetsRestBottomStrip(
+                    state = state,
+                    onIntent = onIntent,
+                    adaptiveMetrics = adaptiveMetrics,
+                )
+            }
 
-        AnimatedVisibility(
-            visible = state.isUpNextBreak,
-            enter = fadeIn(tween(380, delayMillis = 120)),
-            exit = fadeOut(tween(220)),
-        ) {
-            UpNextBreakPanel(state = state, exerciseCopy = exerciseCopy, onIntent = onIntent)
-        }
+            AnimatedVisibility(
+                visible = state.isUpNextBreak,
+                enter = fadeIn(tween(440, delayMillis = 80, easing = FastOutSlowInEasing)) +
+                    slideInHorizontally(spring(dampingRatio = 0.82f, stiffness = 110f)) { -it / 3 } +
+                    scaleIn(spring(dampingRatio = 0.82f, stiffness = 110f), initialScale = 0.95f),
+                exit = fadeOut(tween(380, easing = FastOutSlowInEasing)) +
+                    slideOutHorizontally(tween(440, easing = FastOutSlowInEasing)) { -it / 3 } +
+                    scaleOut(tween(380, easing = FastOutSlowInEasing), targetScale = 0.96f),
+            ) {
+                UpNextBreakPanel(
+                    state = state,
+                    exerciseCopy = exerciseCopy,
+                    onIntent = onIntent,
+                    adaptiveMetrics = adaptiveMetrics,
+                )
+            }
 
-        AnimatedVisibility(
-            visible = state.mode == GuidedPlayerMode.SWITCH_SIDES,
-            enter = fadeIn(tween(280)),
-            exit = fadeOut(tween(240)),
-        ) {
-            SwitchSidesOverlayCard(
-                state = state,
-                exerciseTitle = stringResource(exerciseCopy.title),
-                onStartNextSide = { onIntent(GuidedSessionPlayerIntent.StartNextSide) },
-            )
-        }
+            AnimatedVisibility(
+                visible = state.mode == GuidedPlayerMode.SWITCH_SIDES,
+                enter = fadeIn(tween(380, easing = FastOutSlowInEasing)) +
+                    slideInVertically(spring(dampingRatio = 0.78f, stiffness = 115f)) { it } +
+                    scaleIn(spring(dampingRatio = 0.80f, stiffness = 115f), initialScale = 0.94f),
+                exit = fadeOut(tween(320, easing = FastOutSlowInEasing)) +
+                    slideOutVertically(tween(380, easing = FastOutSlowInEasing)) { it } +
+                    scaleOut(tween(340, easing = FastOutSlowInEasing), targetScale = 0.95f),
+                modifier = Modifier.align(Alignment.BottomCenter),
+            ) {
+                SwitchSidesBottomStrip(
+                    state = state,
+                    onStartNextSide = { onIntent(GuidedSessionPlayerIntent.StartNextSide) },
+                    adaptiveMetrics = adaptiveMetrics,
+                )
+            }
 
-        AnimatedVisibility(
-            visible = state.isInfoSheetVisible,
-            enter = fadeIn(tween(260)),
-            exit = fadeOut(tween(220)),
-        ) {
-            ExerciseInfoSheetOverlay(
-                state = state,
-                exerciseCopy = exerciseCopy,
-                onDismiss = { onIntent(GuidedSessionPlayerIntent.DismissInfoSheet) },
-            )
+            AnimatedVisibility(
+                visible = state.isInfoSheetVisible,
+                enter = fadeIn(tween(420, easing = FastOutSlowInEasing)),
+                exit = fadeOut(tween(360, easing = FastOutSlowInEasing)),
+            ) {
+                ExerciseInfoSheetOverlay(
+                    state = state,
+                    exerciseCopy = exerciseCopy,
+                    onDismiss = { onIntent(GuidedSessionPlayerIntent.DismissInfoSheet) },
+                    adaptiveMetrics = adaptiveMetrics,
+                    visibilityScope = this,
+                )
+            }
+
+            AnimatedVisibility(
+                visible = state.isExitConfirmationVisible,
+                enter = fadeIn(tween(380, easing = FastOutSlowInEasing)),
+                exit = fadeOut(tween(320, easing = FastOutSlowInEasing)),
+            ) {
+                EndSessionConfirmationDialog(
+                    currentExerciseNumber = state.currentExerciseIndex + 1,
+                    totalExercises = state.totalExercises,
+                    exerciseTitle = stringResource(exerciseCopy.title),
+                    onKeepGoing = { onIntent(GuidedSessionPlayerIntent.DismissExitConfirmation) },
+                    onConfirmEndSession = { onIntent(GuidedSessionPlayerIntent.ExitSession) },
+                    adaptiveMetrics = adaptiveMetrics,
+                    visibilityScope = this,
+                )
+            }
         }
     }
 }
 
 @Composable
 private fun MorphingAnimationStageContainer(
+    fullWidth: Dp,
+    fullHeight: Dp,
+    adaptiveMetrics: PlayerAdaptiveMetrics,
     isBreakMode: Boolean,
     mediaKey: String,
     localVideoPath: String?,
@@ -338,58 +421,54 @@ private fun MorphingAnimationStageContainer(
     val palette = LocalKindrepPalette.current
     val morphFraction by animateFloatAsState(
         targetValue = if (isBreakMode) 1f else 0f,
-        animationSpec = tween(
-            durationMillis = STAGE_MORPH_DURATION_MILLISECONDS,
-            easing = FastOutSlowInEasing,
-        ),
+        animationSpec = tween(STAGE_MORPH_DURATION_MILLISECONDS, easing = FastOutSlowInEasing),
         label = "StageBreakMorph",
     )
 
-    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-        val fullWidth = maxWidth
-        val fullHeight = maxHeight
+    val targetLeft = fullWidth * 0.49f
+    val targetTop = adaptiveMetrics.headerTopPadding + 10.dp
+    val targetWidth = (fullWidth * 0.48f).coerceAtLeast(160.dp)
+    val targetHeight = (fullHeight - targetTop - 20.dp).coerceAtLeast(140.dp)
 
-        val targetLeft = fullWidth * 0.49f
-        val targetTop = 36.dp
-        val targetWidth = (fullWidth * 0.48f).coerceAtLeast(160.dp)
-        val targetHeight = (fullHeight - 56.dp).coerceAtLeast(140.dp)
+    val currentLeft = targetLeft * morphFraction
+    val currentTop = targetTop * morphFraction
+    val currentWidth = fullWidth + (targetWidth - fullWidth) * morphFraction
+    val currentHeight = fullHeight + (targetHeight - fullHeight) * morphFraction
+    val currentCornerRadius = 16.dp * morphFraction
+    val topFigurePadding = adaptiveMetrics.activeStageTopPadding * (1f - morphFraction) + 16.dp * morphFraction
+    val bottomFigurePadding = adaptiveMetrics.activeStageBottomPadding * (1f - morphFraction) + 16.dp * morphFraction
+    val horizontalFigurePadding =
+        adaptiveMetrics.activeStageHorizontalPadding * (1f - morphFraction) + 16.dp * morphFraction
+    val currentFigureScale = adaptiveMetrics.activeFigureScale + (1f - adaptiveMetrics.activeFigureScale) * morphFraction
 
-        val currentLeft = targetLeft * morphFraction
-        val currentTop = targetTop * morphFraction
-        val currentWidth = fullWidth + (targetWidth - fullWidth) * morphFraction
-        val currentHeight = fullHeight + (targetHeight - fullHeight) * morphFraction
-        val currentCornerRadius = 16.dp * morphFraction
-        val topFigurePadding = 64.dp * (1f - morphFraction) + 16.dp * morphFraction
-        val bottomFigurePadding = 108.dp * (1f - morphFraction) + 16.dp * morphFraction
-
-        Box(
-            modifier = Modifier
-                .offset { IntOffset(currentLeft.roundToPx(), currentTop.roundToPx()) }
-                .size(width = currentWidth, height = currentHeight)
-                .clip(RoundedCornerShape(currentCornerRadius))
-                .background(palette.surfaceVariant)
-                .padding(
-                    start = 16.dp,
-                    end = 16.dp,
-                    top = topFigurePadding,
-                    bottom = bottomFigurePadding,
-                ),
-        ) {
-            if (localVideoPath != null) {
-                LoopingExerciseVideo(
-                    videoPath = localVideoPath,
-                    isPlaying = isVisualPlaying,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            } else {
-                ExerciseAnimationStage(
-                    mediaKey = mediaKey,
-                    peakHoldRatio = peakHoldRatio,
-                    activeSide = activeSide,
-                    cycleProgressProvider = cycleProgressProvider,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            }
+    Box(
+        modifier = Modifier
+            .offset { IntOffset(currentLeft.roundToPx(), currentTop.roundToPx()) }
+            .size(width = currentWidth, height = currentHeight)
+            .clip(RoundedCornerShape(currentCornerRadius))
+            .background(palette.surfaceVariant)
+            .padding(
+                start = horizontalFigurePadding,
+                end = horizontalFigurePadding,
+                top = topFigurePadding,
+                bottom = bottomFigurePadding,
+            ),
+    ) {
+        if (localVideoPath != null) {
+            LoopingExerciseVideo(
+                videoPath = localVideoPath,
+                isPlaying = isVisualPlaying,
+                modifier = Modifier.fillMaxSize(),
+            )
+        } else {
+            ExerciseAnimationStage(
+                mediaKey = mediaKey,
+                peakHoldRatio = peakHoldRatio,
+                activeSide = activeSide,
+                cycleProgressProvider = cycleProgressProvider,
+                figureScale = currentFigureScale,
+                modifier = Modifier.fillMaxSize(),
+            )
         }
     }
 }
@@ -398,6 +477,7 @@ private fun MorphingAnimationStageContainer(
 private fun SessionProgressSegmentsRow(
     totalExercises: Int,
     currentExerciseIndex: Int,
+    barHeight: Dp,
     activeExerciseProgressProvider: () -> Float,
     modifier: Modifier = Modifier,
 ) {
@@ -412,7 +492,7 @@ private fun SessionProgressSegmentsRow(
                 Canvas(
                     modifier = Modifier
                         .weight(1f)
-                        .height(5.dp)
+                        .height(barHeight)
                         .clip(RoundedCornerShape(3.dp)),
                 ) {
                     drawRect(color = palette.surface)
@@ -433,174 +513,11 @@ private fun SessionProgressSegmentsRow(
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .height(5.dp)
+                        .height(barHeight)
                         .clip(RoundedCornerShape(3.dp))
                         .background(segmentColor),
                 )
             }
-        }
-    }
-}
-
-@Composable
-private fun UpNextBreakPanel(
-    state: GuidedSessionPlayerState,
-    exerciseCopy: ExerciseCopyResources,
-    onIntent: (GuidedSessionPlayerIntent) -> Unit,
-) {
-    val palette = LocalKindrepPalette.current
-
-    Column(
-        modifier = Modifier
-            .fillMaxHeight()
-            .fillMaxWidth(0.47f)
-            .padding(start = 24.dp, top = 36.dp, bottom = 20.dp, end = 12.dp)
-            .verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically),
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            BreakCountdownRing(
-                remainingSeconds = state.remainingBreakSeconds,
-                progressFraction = state.breakProgressFraction,
-            )
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    text = stringResource(
-                        Res.string.player_up_next_badge,
-                        state.currentExerciseIndex + 1,
-                        state.totalExercises,
-                    ),
-                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                    color = palette.secondary,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(9.dp))
-                        .background(palette.secondarySoft)
-                        .padding(horizontal = 8.dp, vertical = 4.dp),
-                )
-                Text(
-                    text = stringResource(exerciseCopy.title),
-                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                    color = palette.textPrimary,
-                )
-                Text(
-                    text = if (state.currentExercise.sets == 1) {
-                        stringResource(
-                            Res.string.player_break_meta_single_set_format,
-                            state.currentExercise.targetRepetitions,
-                        )
-                    } else {
-                        stringResource(
-                            Res.string.player_break_meta_format,
-                            state.currentExercise.targetRepetitions,
-                            state.currentExercise.sets,
-                        )
-                    },
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = palette.textMuted,
-                )
-            }
-        }
-
-        Text(
-            text = stringResource(exerciseCopy.setupInstruction),
-            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
-            color = palette.textPrimary,
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
-                .background(palette.surface)
-                .border(1.dp, palette.border, RoundedCornerShape(12.dp))
-                .padding(horizontal = 12.dp, vertical = 10.dp),
-        )
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            OutlinedButton(
-                onClick = { onIntent(GuidedSessionPlayerIntent.AddBreakTime) },
-                shape = RoundedCornerShape(14.dp),
-                border = BorderStroke(1.dp, palette.border),
-                colors = ButtonDefaults.outlinedButtonColors(
-                    containerColor = palette.surface,
-                    contentColor = palette.textPrimary,
-                ),
-                modifier = Modifier.height(48.dp),
-            ) {
-                Text(
-                    text = stringResource(Res.string.player_break_add_five_seconds),
-                    style = MaterialTheme.typography.labelLarge,
-                )
-            }
-            Button(
-                onClick = { onIntent(GuidedSessionPlayerIntent.SkipBreak) },
-                shape = RoundedCornerShape(14.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = palette.primary,
-                    contentColor = palette.onPrimary,
-                ),
-                modifier = Modifier
-                    .weight(1f)
-                    .height(48.dp),
-            ) {
-                Text(
-                    text = stringResource(Res.string.player_break_skip_action),
-                    style = MaterialTheme.typography.labelLarge,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun BreakCountdownRing(
-    remainingSeconds: Int,
-    progressFraction: Float,
-) {
-    val palette = LocalKindrepPalette.current
-    val animatedProgress by animateFloatAsState(
-        targetValue = progressFraction,
-        animationSpec = tween(420, easing = LinearOutSlowInEasing),
-        label = "BreakRingProgress",
-    )
-
-    Box(
-        modifier = Modifier.size(84.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            drawArc(
-                color = palette.matFill,
-                startAngle = 0f,
-                sweepAngle = 360f,
-                useCenter = false,
-                style = BreakRingStroke,
-            )
-            drawArc(
-                color = palette.primary,
-                startAngle = -90f,
-                sweepAngle = 360f * (1f - animatedProgress),
-                useCenter = false,
-                style = BreakRingStroke,
-            )
-        }
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(
-                text = stringResource(Res.string.player_break_seconds_format, remainingSeconds),
-                style = MaterialTheme.typography.titleLarge.copy(
-                    fontWeight = FontWeight.Bold,
-                    fontFeatureSettings = "tnum",
-                ),
-                color = palette.primary,
-            )
-            Text(
-                text = stringResource(Res.string.player_break_label),
-                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                color = palette.textMuted,
-            )
         }
     }
 }

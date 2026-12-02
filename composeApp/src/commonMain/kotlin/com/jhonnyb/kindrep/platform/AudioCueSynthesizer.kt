@@ -103,7 +103,7 @@ object AudioCueSynthesizer {
             return (rngSeed.toDouble() / 1_073_741_823.5) - 1.0
         }
 
-        addCircularSoftRain(target = rawSamples, amplitude = 0.18, nextRandom = ::nextRandom)
+        addCircularSoftRain(target = rawSamples, amplitude = 0.035, nextRandom = ::nextRandom)
 
         val bars = listOf(
             Pair(

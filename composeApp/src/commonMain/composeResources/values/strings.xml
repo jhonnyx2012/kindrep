@@ -80,7 +80,11 @@
     <string name="player_info_practitioner_note_label">PRACTITIONER NOTE</string>
     <string name="player_info_safety_label">SAFETY · LISTEN TO YOUR BODY</string>
     <string name="player_info_safety_body">Follow your practitioner's prescribed range and stop if you feel sharp or worsening pain.</string>
-    <string name="player_info_resume_action">Resume Exercise</string>
+    <string name="player_info_resume_action">Close</string>
+    <string name="player_exit_dialog_title">End session early?</string>
+    <string name="player_exit_dialog_body">You're on exercise %1$d of %2$d (%3$s). Stopping now won't log this session as completed.</string>
+    <string name="player_exit_dialog_keep_going">Keep Going</string>
+    <string name="player_exit_dialog_end_session">End Session</string>
     <string name="player_error_not_found_title">Routine Unavailable</string>
     <string name="player_error_not_found_body">We couldn’t load this routine. Go back to pick another routine or create a new one.</string>
     <string name="player_error_empty_title">No Exercises in Routine</string>
@@ -437,10 +441,13 @@
     <string name="audio_cue_up_next_hold_singular">Up next: %1$s. 1 second hold.</string>
     <string name="audio_cue_up_next_hold_bilateral">Up next: %1$s. %2$d seconds hold per side.</string>
     <string name="audio_cue_up_next_hold_bilateral_singular">Up next: %1$s. 1 second hold per side.</string>
-    <string name="audio_cue_exercise_start_skip">Let\'s go.</string>
+    <string name="audio_cue_exercise_start_skip">Let's go.</string>
     <string name="audio_cue_switch_sides">Switch sides.</string>
     <string name="audio_cue_between_sets_rest">Short rest before set %1$d.</string>
     <string name="audio_cue_session_complete">Session complete. Great job taking care of yourself.</string>
     <string name="player_ambient_on">Ambient: On</string>
     <string name="player_ambient_off">Ambient: Off</string>
+    <string name="player_ambient_short_on">Ambient</string>
+    <string name="player_ambient_short_off">Muted</string>
+    <string name="player_exit_session_description">Exit session</string>
 </resources>
