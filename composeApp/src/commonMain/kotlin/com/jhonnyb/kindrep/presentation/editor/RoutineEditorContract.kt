@@ -51,9 +51,9 @@ data class RoutineEditorState(
 
     companion object {
         const val DEFAULT_DAILY_TARGET_COUNT: Int = 2
-        const val DEFAULT_BREAK_DURATION_SECONDS: Int = 5
+        const val DEFAULT_BREAK_DURATION_SECONDS: Int = 8
         val DAILY_GOAL_OPTIONS: List<Int> = listOf(1, 2, 3)
-        val BREAK_DURATION_OPTIONS: List<Int> = listOf(5, 10)
+        val BREAK_DURATION_OPTIONS: List<Int> = listOf(5, 8, 10)
 
         const val MIN_REPETITIONS: Int = 1
         const val MAX_REPETITIONS: Int = 50

@@ -364,7 +364,7 @@ private fun RoutineScheduleRow(
                     ),
                     color = palette.textMuted,
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     RoutineEditorState.BREAK_DURATION_OPTIONS.forEach { option ->
                         ScheduleOptionPill(
                             label = stringResource(Res.string.routine_editor_break_pill, option),

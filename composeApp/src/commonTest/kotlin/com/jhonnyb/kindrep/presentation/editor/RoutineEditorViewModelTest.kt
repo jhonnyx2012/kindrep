@@ -87,7 +87,7 @@ class RoutineEditorViewModelTest {
         assertFalse(initialState.isLoading)
         assertTrue(initialState.isNewRoutine)
         assertEquals(2, initialState.dailyTargetCount)
-        assertEquals(5, initialState.breakDurationSeconds)
+        assertEquals(8, initialState.breakDurationSeconds)
         assertFalse(initialState.canSave)
 
         viewModel.onIntent(RoutineEditorIntent.SaveRoutine)
