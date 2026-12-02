@@ -43,6 +43,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -121,6 +122,7 @@ fun GuidedSessionPlayerScreen(
     }
 
     val cycleProgressState = remember { mutableFloatStateOf(0f) }
+    val latestState by rememberUpdatedState(state)
     val activeExercise = state.currentExercise
     val activeSpec = remember(activeExercise.mediaKey) {
         ExerciseChoreographyCatalog.resolveSpec(activeExercise.mediaKey)
@@ -142,6 +144,7 @@ fun GuidedSessionPlayerScreen(
 
         var previousFrameNanos = withFrameNanos { it }
         var elapsedActiveMilliseconds = 0L
+        var lastDispatchedCountdownSecond = 0
         while (true) {
             val currentFrameNanos = withFrameNanos { it }
             val deltaSeconds = ((currentFrameNanos - previousFrameNanos) / 1_000_000_000f)
@@ -160,6 +163,17 @@ fun GuidedSessionPlayerScreen(
             }
 
             if (state.mode == GuidedPlayerMode.ACTIVE) {
+                val remainingActiveSeconds = latestState.remainingActiveSideSeconds(cycleProgressState.floatValue)
+                if (remainingActiveSeconds in 0.01f..3.0f) {
+                    val displayedSecond = ceil(remainingActiveSeconds).toInt().coerceIn(1, 3)
+                    if (displayedSecond != lastDispatchedCountdownSecond) {
+                        lastDispatchedCountdownSecond = displayedSecond
+                        onIntent(GuidedSessionPlayerIntent.ActiveCountdownSecond(displayedSecond))
+                    }
+                } else {
+                    lastDispatchedCountdownSecond = 0
+                }
+
                 val frame = ExercisePoseEvaluator.evaluateFrame(
                     spec = activeSpec,
                     cycleProgress = cycleProgressState.floatValue,
@@ -261,7 +275,11 @@ fun GuidedSessionPlayerScreen(
             enter = fadeIn(tween(260)),
             exit = fadeOut(tween(260)),
         ) {
-            AutoHidingTransportOverlay(isPaused = state.isPaused, onIntent = onIntent)
+            AutoHidingTransportOverlay(
+                isPaused = state.isPaused,
+                isBuiltInAmbientEnabled = state.isBuiltInAmbientEnabled,
+                onIntent = onIntent,
+            )
         }
 
         AnimatedVisibility(

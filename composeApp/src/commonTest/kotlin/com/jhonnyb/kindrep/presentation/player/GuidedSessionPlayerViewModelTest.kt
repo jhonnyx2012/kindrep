@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.viewmodel.CreationExtras
+import com.jhonnyb.kindrep.domain.model.BackgroundAudioMode
 import com.jhonnyb.kindrep.domain.model.BodyArea
 import com.jhonnyb.kindrep.domain.model.Exercise
 import com.jhonnyb.kindrep.domain.model.ExerciseExecutionMode
@@ -13,11 +14,15 @@ import com.jhonnyb.kindrep.domain.model.Routine
 import com.jhonnyb.kindrep.domain.model.RoutineExercise
 import com.jhonnyb.kindrep.domain.model.RoutineExerciseDetail
 import com.jhonnyb.kindrep.domain.model.RoutineWithExercises
+import com.jhonnyb.kindrep.domain.model.UserPreferences
 import com.jhonnyb.kindrep.domain.service.AudioCueKeys
 import com.jhonnyb.kindrep.fakes.FakeAudioCueService
 import com.jhonnyb.kindrep.fakes.FakeMediaAssetLocator
 import com.jhonnyb.kindrep.fakes.FakeRoutineRepository
+import com.jhonnyb.kindrep.fakes.FakeSessionAudioCueScriptResolver
 import com.jhonnyb.kindrep.fakes.FakeSessionLogRepository
+import com.jhonnyb.kindrep.fakes.FakeUserPreferencesRepository
+import com.jhonnyb.kindrep.fakes.RecordedAudioCue
 import com.jhonnyb.kindrep.ui.animation.ExerciseMediaKeys
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -47,6 +52,25 @@ class GuidedSessionPlayerViewModelTest {
     fun tearDown() {
         Dispatchers.resetMain()
     }
+
+    private fun createPlayerViewModel(
+        routineRepository: FakeRoutineRepository,
+        sessionLogRepository: FakeSessionLogRepository = FakeSessionLogRepository(),
+        userPreferencesRepository: FakeUserPreferencesRepository = FakeUserPreferencesRepository(),
+        audioCueService: FakeAudioCueService = FakeAudioCueService(),
+        mediaAssetLocator: FakeMediaAssetLocator = FakeMediaAssetLocator(),
+        routineIdentifier: String? = "routine-1",
+        currentTimeMillisProvider: () -> Long = { 1_700_000_000_000L },
+    ): GuidedSessionPlayerViewModel = GuidedSessionPlayerViewModel(
+        routineRepository = routineRepository,
+        sessionLogRepository = sessionLogRepository,
+        userPreferencesRepository = userPreferencesRepository,
+        audioCueService = audioCueService,
+        audioCueScriptResolver = FakeSessionAudioCueScriptResolver(),
+        mediaAssetLocator = mediaAssetLocator,
+        routineIdentifier = routineIdentifier,
+        currentTimeMillisProvider = currentTimeMillisProvider,
+    )
 
     private fun bilateralFirstDetail(
         targetRepetitions: Int = 2,
@@ -149,12 +173,8 @@ class GuidedSessionPlayerViewModelTest {
                 ),
             ),
         )
-        val viewModel = GuidedSessionPlayerViewModel(
+        val viewModel = createPlayerViewModel(
             routineRepository = FakeRoutineRepository(listOf(routine)),
-            sessionLogRepository = FakeSessionLogRepository(),
-            audioCueService = FakeAudioCueService(),
-            mediaAssetLocator = FakeMediaAssetLocator(),
-            routineIdentifier = "routine-1",
         )
         val initialState = viewModel.state.value
 
@@ -168,10 +188,11 @@ class GuidedSessionPlayerViewModelTest {
         assertFalse(initialState.isPaused)
         assertEquals(0, initialState.currentExerciseIndex)
         assertEquals(10, initialState.breakDurationSeconds)
-        assertEquals(10, initialState.remainingBreakSeconds)
+        assertEquals(13, initialState.remainingBreakSeconds)
         assertEquals(1, initialState.exercises.size)
         val loadedExercise = initialState.currentExercise
         assertEquals("ex-bird-dog", loadedExercise.exerciseId)
+        assertEquals("Bird Dog", loadedExercise.exerciseName)
         assertEquals(6, loadedExercise.targetRepetitions)
         assertEquals(2, loadedExercise.sets)
         assertEquals(4, loadedExercise.holdSeconds)
@@ -182,11 +203,9 @@ class GuidedSessionPlayerViewModelTest {
     @Test
     fun missingRoutineSurfacesNotFoundErrorIgnoresPlaybackAndAllowsExit() = runTest {
         val fakeSessionLogRepository = FakeSessionLogRepository()
-        val viewModel = GuidedSessionPlayerViewModel(
+        val viewModel = createPlayerViewModel(
             routineRepository = FakeRoutineRepository(emptyList()),
             sessionLogRepository = fakeSessionLogRepository,
-            audioCueService = FakeAudioCueService(),
-            mediaAssetLocator = FakeMediaAssetLocator(),
             routineIdentifier = "missing-routine",
         )
 
@@ -195,14 +214,12 @@ class GuidedSessionPlayerViewModelTest {
         assertEquals(GuidedSessionLoadError.ROUTINE_NOT_FOUND, state.loadError)
         assertTrue(state.exercises.isEmpty())
 
-        // Playback intents are safely ignored in error state
         viewModel.onIntent(GuidedSessionPlayerIntent.SkipBreak)
         viewModel.onIntent(GuidedSessionPlayerIntent.NextExercise)
         viewModel.onIntent(GuidedSessionPlayerIntent.CompleteRepetitionCycle)
         assertEquals(GuidedSessionLoadError.ROUTINE_NOT_FOUND, viewModel.state.value.loadError)
         assertTrue(fakeSessionLogRepository.recordedSessions.isEmpty())
 
-        // ExitSession navigates back cleanly
         viewModel.onIntent(GuidedSessionPlayerIntent.ExitSession)
         assertEquals(GuidedSessionPlayerEffect.NavigateBack, viewModel.effects.first())
     }
@@ -214,12 +231,9 @@ class GuidedSessionPlayerViewModelTest {
             exercises = emptyList(),
         )
         val fakeSessionLogRepository = FakeSessionLogRepository()
-        val viewModel = GuidedSessionPlayerViewModel(
+        val viewModel = createPlayerViewModel(
             routineRepository = FakeRoutineRepository(listOf(emptyRoutine)),
             sessionLogRepository = fakeSessionLogRepository,
-            audioCueService = FakeAudioCueService(),
-            mediaAssetLocator = FakeMediaAssetLocator(),
-            routineIdentifier = "routine-1",
         )
 
         val state = viewModel.state.value
@@ -234,7 +248,7 @@ class GuidedSessionPlayerViewModelTest {
     }
 
     @Test
-    fun bilateralExerciseCompletesAndPersistsSessionLogWithRealSessionLogId() = runTest {
+    fun bilateralExerciseCompletesAndPersistsSessionLogWithApprovedAudioCues() = runTest {
         var nowMillis = 1_700_000_000_000L
         val fakeAudio = FakeAudioCueService()
         val fakeSessionLogRepository = FakeSessionLogRepository()
@@ -243,34 +257,30 @@ class GuidedSessionPlayerViewModelTest {
             breakDurationSeconds = 5,
             exercises = listOf(bilateralFirstDetail(), unilateralSecondDetail()),
         )
-        val viewModel = GuidedSessionPlayerViewModel(
+        val viewModel = createPlayerViewModel(
             routineRepository = FakeRoutineRepository(listOf(routine)),
             sessionLogRepository = fakeSessionLogRepository,
             audioCueService = fakeAudio,
-            mediaAssetLocator = FakeMediaAssetLocator(),
-            routineIdentifier = "routine-1",
             currentTimeMillisProvider = { nowMillis },
         )
 
-        // Starts in Up Next break for Exercise 1 -> enter Active
         assertEquals(GuidedPlayerMode.BREAK, viewModel.state.value.mode)
         viewModel.onIntent(GuidedSessionPlayerIntent.SkipBreak)
         assertEquals(GuidedPlayerMode.ACTIVE, viewModel.state.value.mode)
 
-        // Rep 1 -> Rep 2 on Left Side
+        // Rep 1 -> Rep 2 on Left Side (silent rep progression)
         viewModel.onIntent(GuidedSessionPlayerIntent.CompleteRepetitionCycle)
         assertEquals(2, viewModel.state.value.currentRepetition)
         assertEquals(GuidedPlayerMode.ACTIVE, viewModel.state.value.mode)
 
-        // Rep 2 completes Left Side -> enters 3s Switch Sides for Right Side
+        // Rep 2 completes Left Side -> enters 5s Switch Sides for Right Side
         viewModel.onIntent(GuidedSessionPlayerIntent.CompleteRepetitionCycle)
         assertEquals(GuidedPlayerMode.SWITCH_SIDES, viewModel.state.value.mode)
         assertEquals(ExerciseSide.RIGHT, viewModel.state.value.currentSide)
-        assertEquals(3, viewModel.state.value.remainingSwitchSidesSeconds)
-        assertEquals(listOf(AudioCueKeys.SWITCH_SIDES), fakeAudio.playedCueKeys)
+        assertEquals(5, viewModel.state.value.remainingSwitchSidesSeconds)
 
-        // 3 ticks end Switch Sides -> Active Right Side
-        repeat(3) { viewModel.onIntent(GuidedSessionPlayerIntent.TickTimerSecond) }
+        // 5 ticks end Switch Sides (4 silent, 3, 2, 1, Go) -> Active Right Side
+        repeat(5) { viewModel.onIntent(GuidedSessionPlayerIntent.TickTimerSecond) }
         assertEquals(GuidedPlayerMode.ACTIVE, viewModel.state.value.mode)
         assertEquals(ExerciseSide.RIGHT, viewModel.state.value.currentSide)
 
@@ -297,8 +307,23 @@ class GuidedSessionPlayerViewModelTest {
             effect,
         )
         assertEquals(
-            listOf(AudioCueKeys.SWITCH_SIDES, AudioCueKeys.BREAK_START, AudioCueKeys.SESSION_COMPLETE),
-            fakeAudio.playedCueKeys,
+            listOf(
+                RecordedAudioCue(
+                    "",
+                    "Starting Lower Back Recovery routine. Get into position. Up next: Bird Dog. 2 reps per side.",
+                    null,
+                ),
+                RecordedAudioCue("", "Let's go.", null),
+                RecordedAudioCue(AudioCueKeys.COUNTDOWN_GO, "Switch sides.", null),
+                RecordedAudioCue(AudioCueKeys.COUNTDOWN_TICK, null, null),
+                RecordedAudioCue(AudioCueKeys.COUNTDOWN_TICK, null, null),
+                RecordedAudioCue(AudioCueKeys.COUNTDOWN_TICK, null, null),
+                RecordedAudioCue(AudioCueKeys.COUNTDOWN_GO, null, null),
+                RecordedAudioCue(AudioCueKeys.COUNTDOWN_GO, "Up next: Glute Bridge. 1 rep.", null),
+                RecordedAudioCue("", "Let's go.", null),
+                RecordedAudioCue(AudioCueKeys.COUNTDOWN_GO, "Session complete. Great job taking care of yourself.", null),
+            ),
+            fakeAudio.playedCues,
         )
 
         assertEquals(1, fakeSessionLogRepository.recordedSessions.size)
@@ -322,6 +347,147 @@ class GuidedSessionPlayerViewModelTest {
     }
 
     @Test
+    fun naturalCountdownFiresThreeTwoOneGoChimesOnlyWhileSkipBreakPlaysLetsGoVoice() {
+        val fakeAudio = FakeAudioCueService()
+        val preferencesRepo = FakeUserPreferencesRepository(
+            initialPreferences = UserPreferences(selectedVoiceId = "en-us-calm-voice"),
+        )
+        val routine = samplePersistedRoutine(
+            name = "Morning Flow",
+            breakDurationSeconds = 5,
+            exercises = listOf(unilateralSecondDetail(targetRepetitions = 1, sets = 2)),
+        )
+        val viewModel = createPlayerViewModel(
+            routineRepository = FakeRoutineRepository(listOf(routine)),
+            userPreferencesRepository = preferencesRepo,
+            audioCueService = fakeAudio,
+        )
+
+        // Start session announcement includes routine + first exercise using selected voice
+        assertEquals(
+            RecordedAudioCue(
+                cueKey = "",
+                spokenText = "Starting Morning Flow routine. Get into position. Up next: Glute Bridge. 1 rep.",
+                voiceId = "en-us-calm-voice",
+            ),
+            fakeAudio.playedCues.single(),
+        )
+        assertEquals(10, viewModel.state.value.remainingBreakSeconds)
+
+        // 10s -> 4s (silent), 4s -> 3s (tick), 3s -> 2s (tick), 2s -> 1s (tick), 1s -> 0s (Go chime only!)
+        repeat(10) { viewModel.onIntent(GuidedSessionPlayerIntent.TickTimerSecond) }
+        assertEquals(GuidedPlayerMode.ACTIVE, viewModel.state.value.mode)
+
+        val countdownCues = fakeAudio.playedCues.drop(1)
+        assertEquals(
+            listOf(
+                RecordedAudioCue(AudioCueKeys.COUNTDOWN_TICK, spokenText = null, voiceId = null),
+                RecordedAudioCue(AudioCueKeys.COUNTDOWN_TICK, spokenText = null, voiceId = null),
+                RecordedAudioCue(AudioCueKeys.COUNTDOWN_TICK, spokenText = null, voiceId = null),
+                RecordedAudioCue(AudioCueKeys.COUNTDOWN_GO, spokenText = null, voiceId = null),
+            ),
+            countdownCues,
+        )
+
+        // Rep & Hold peak cues remain strictly silent
+        viewModel.onIntent(
+            GuidedSessionPlayerIntent.UpdatePlaybackPhase(
+                phase = ExercisePhase.HOLD,
+                remainingHoldSeconds = 2,
+                elapsedMilliseconds = 2_000L,
+            ),
+        )
+        assertEquals(5, fakeAudio.playedCues.size)
+
+        // Active exercise final 3-2-1 visual countdown fires deduped countdown ticks
+        viewModel.onIntent(GuidedSessionPlayerIntent.ActiveCountdownSecond(3))
+        viewModel.onIntent(GuidedSessionPlayerIntent.ActiveCountdownSecond(3))
+        viewModel.onIntent(GuidedSessionPlayerIntent.ActiveCountdownSecond(2))
+        viewModel.onIntent(GuidedSessionPlayerIntent.ActiveCountdownSecond(1))
+        assertEquals(
+            listOf(
+                RecordedAudioCue(AudioCueKeys.COUNTDOWN_TICK, spokenText = null, voiceId = null),
+                RecordedAudioCue(AudioCueKeys.COUNTDOWN_TICK, spokenText = null, voiceId = null),
+                RecordedAudioCue(AudioCueKeys.COUNTDOWN_TICK, spokenText = null, voiceId = null),
+            ),
+            fakeAudio.playedCues.takeLast(3),
+        )
+
+        // Complete Set 1 -> Finish beep chained into Between-Sets Rest voice cue
+        viewModel.onIntent(GuidedSessionPlayerIntent.CompleteRepetitionCycle)
+        assertEquals(
+            RecordedAudioCue(
+                cueKey = AudioCueKeys.COUNTDOWN_GO,
+                spokenText = "Short rest before set 2.",
+                voiceId = "en-us-calm-voice",
+            ),
+            fakeAudio.playedCues.last(),
+        )
+
+        // Skip-Break plays Voice-Only "Let's go."
+        viewModel.onIntent(GuidedSessionPlayerIntent.SkipBreak)
+        assertEquals(
+            RecordedAudioCue(
+                cueKey = "",
+                spokenText = "Let's go.",
+                voiceId = "en-us-calm-voice",
+            ),
+            fakeAudio.playedCues.last(),
+        )
+    }
+
+    @Test
+    fun togglingBackgroundAmbientMidSessionPersistsPreferenceAndRespectsPauseLifecycle() {
+        val fakeAudio = FakeAudioCueService()
+        val preferencesRepo = FakeUserPreferencesRepository(
+            initialPreferences = UserPreferences(
+                backgroundAudioMode = BackgroundAudioMode.EXTERNAL_OR_SILENCE,
+            ),
+        )
+        val routine = samplePersistedRoutine(
+            exercises = listOf(unilateralSecondDetail(targetRepetitions = 1, sets = 1)),
+        )
+        val viewModel = createPlayerViewModel(
+            routineRepository = FakeRoutineRepository(listOf(routine)),
+            userPreferencesRepository = preferencesRepo,
+            audioCueService = fakeAudio,
+        )
+
+        assertFalse(viewModel.state.value.isBuiltInAmbientEnabled)
+        assertFalse(fakeAudio.isAmbientEnabled)
+
+        // Toggle Ambient ON mid-session -> persists to UserPreferences & starts playback
+        viewModel.onIntent(GuidedSessionPlayerIntent.ToggleBackgroundAmbient)
+        assertTrue(viewModel.state.value.isBuiltInAmbientEnabled)
+        assertEquals(
+            BackgroundAudioMode.BUILT_IN_CALM_AMBIENT,
+            preferencesRepo.currentPreferences.backgroundAudioMode,
+        )
+        assertTrue(fakeAudio.isAmbientEnabled)
+
+        // Pause suspends ambient; resume restores ambient
+        viewModel.onIntent(GuidedSessionPlayerIntent.TogglePause)
+        assertFalse(fakeAudio.isAmbientEnabled)
+        viewModel.onIntent(GuidedSessionPlayerIntent.TogglePause)
+        assertTrue(fakeAudio.isAmbientEnabled)
+
+        // Opening Info Sheet suspends ambient; dismissing restores it
+        viewModel.onIntent(GuidedSessionPlayerIntent.OpenInfoSheet)
+        assertFalse(fakeAudio.isAmbientEnabled)
+        viewModel.onIntent(GuidedSessionPlayerIntent.DismissInfoSheet)
+        assertTrue(fakeAudio.isAmbientEnabled)
+
+        // Finishing session stops ambient cleanly while keeping persisted user preference ON
+        viewModel.onIntent(GuidedSessionPlayerIntent.SkipBreak)
+        viewModel.onIntent(GuidedSessionPlayerIntent.CompleteRepetitionCycle)
+        assertFalse(fakeAudio.isAmbientEnabled)
+        assertEquals(
+            BackgroundAudioMode.BUILT_IN_CALM_AMBIENT,
+            preferencesRepo.currentPreferences.backgroundAudioMode,
+        )
+    }
+
+    @Test
     fun skippingFirstExerciseRecordsSkippedEntryWhileCompletingSecondRecordsCompleted() = runTest {
         var nowMillis = 1_700_000_000_000L
         val fakeSessionLogRepository = FakeSessionLogRepository()
@@ -329,20 +495,15 @@ class GuidedSessionPlayerViewModelTest {
             breakDurationSeconds = 5,
             exercises = listOf(bilateralFirstDetail(), unilateralSecondDetail()),
         )
-        val viewModel = GuidedSessionPlayerViewModel(
+        val viewModel = createPlayerViewModel(
             routineRepository = FakeRoutineRepository(listOf(routine)),
             sessionLogRepository = fakeSessionLogRepository,
-            audioCueService = FakeAudioCueService(),
-            mediaAssetLocator = FakeMediaAssetLocator(),
-            routineIdentifier = "routine-1",
             currentTimeMillisProvider = { nowMillis },
         )
 
-        // Skip Exercise 1 directly via NextExercise
         viewModel.onIntent(GuidedSessionPlayerIntent.NextExercise)
         assertEquals(1, viewModel.state.value.currentExerciseIndex)
 
-        // Complete Exercise 2 naturally
         nowMillis += 30_000L
         viewModel.onIntent(GuidedSessionPlayerIntent.SkipBreak)
         viewModel.onIntent(GuidedSessionPlayerIntent.CompleteRepetitionCycle)
@@ -360,12 +521,8 @@ class GuidedSessionPlayerViewModelTest {
     @Test
     fun openingInfoSheetAutoPausesAndDismissingRestoresPreviousPlaybackState() {
         val routine = samplePersistedRoutine(exercises = listOf(bilateralFirstDetail()))
-        val viewModel = GuidedSessionPlayerViewModel(
+        val viewModel = createPlayerViewModel(
             routineRepository = FakeRoutineRepository(listOf(routine)),
-            sessionLogRepository = FakeSessionLogRepository(),
-            audioCueService = FakeAudioCueService(),
-            mediaAssetLocator = FakeMediaAssetLocator(),
-            routineIdentifier = "routine-1",
         )
 
         assertFalse(viewModel.state.value.isPaused)
@@ -377,7 +534,6 @@ class GuidedSessionPlayerViewModelTest {
         assertFalse(viewModel.state.value.isPaused)
         assertFalse(viewModel.state.value.isInfoSheetVisible)
 
-        // When already paused before Info Sheet, dismissing keeps paused state
         viewModel.onIntent(GuidedSessionPlayerIntent.TogglePause)
         assertTrue(viewModel.state.value.isPaused)
         viewModel.onIntent(GuidedSessionPlayerIntent.OpenInfoSheet)
@@ -388,12 +544,8 @@ class GuidedSessionPlayerViewModelTest {
     @Test
     fun phaseChangesRespectMinimumOneSecondCalmInterval() {
         val routine = samplePersistedRoutine(exercises = listOf(bilateralFirstDetail()))
-        val viewModel = GuidedSessionPlayerViewModel(
+        val viewModel = createPlayerViewModel(
             routineRepository = FakeRoutineRepository(listOf(routine)),
-            sessionLogRepository = FakeSessionLogRepository(),
-            audioCueService = FakeAudioCueService(),
-            mediaAssetLocator = FakeMediaAssetLocator(),
-            routineIdentifier = "routine-1",
         )
         viewModel.onIntent(GuidedSessionPlayerIntent.SkipBreak)
 
@@ -407,7 +559,6 @@ class GuidedSessionPlayerViewModelTest {
         assertEquals(ExercisePhase.HOLD, viewModel.state.value.currentPhase)
         assertEquals(2, viewModel.state.value.remainingHoldSeconds)
 
-        // Attempt rapid phase change after only 400ms -> throttled
         viewModel.onIntent(
             GuidedSessionPlayerIntent.UpdatePlaybackPhase(
                 phase = ExercisePhase.RETURN,
@@ -417,7 +568,6 @@ class GuidedSessionPlayerViewModelTest {
         )
         assertEquals(ExercisePhase.HOLD, viewModel.state.value.currentPhase)
 
-        // After >= 1000ms -> allowed smoothly
         viewModel.onIntent(
             GuidedSessionPlayerIntent.UpdatePlaybackPhase(
                 phase = ExercisePhase.RETURN,
@@ -431,12 +581,8 @@ class GuidedSessionPlayerViewModelTest {
     @Test
     fun addBreakTimeExtendsRemainingAndTotalBreakDuration() {
         val routine = samplePersistedRoutine(breakDurationSeconds = 5)
-        val viewModel = GuidedSessionPlayerViewModel(
+        val viewModel = createPlayerViewModel(
             routineRepository = FakeRoutineRepository(listOf(routine)),
-            sessionLogRepository = FakeSessionLogRepository(),
-            audioCueService = FakeAudioCueService(),
-            mediaAssetLocator = FakeMediaAssetLocator(),
-            routineIdentifier = "routine-1",
         )
 
         viewModel.onIntent(GuidedSessionPlayerIntent.NextExercise)
@@ -451,12 +597,8 @@ class GuidedSessionPlayerViewModelTest {
     @Test
     fun previousExerciseAtFirstIndexStaysSafelyClamped() {
         val routine = samplePersistedRoutine()
-        val viewModel = GuidedSessionPlayerViewModel(
+        val viewModel = createPlayerViewModel(
             routineRepository = FakeRoutineRepository(listOf(routine)),
-            sessionLogRepository = FakeSessionLogRepository(),
-            audioCueService = FakeAudioCueService(),
-            mediaAssetLocator = FakeMediaAssetLocator(),
-            routineIdentifier = "routine-1",
         )
 
         viewModel.onIntent(GuidedSessionPlayerIntent.PreviousExercise)
@@ -467,31 +609,24 @@ class GuidedSessionPlayerViewModelTest {
     @Test
     fun sessionAndExerciseDurationsAccountForBilateralSwitchSidesAndDefaultEightSecondBreaks() {
         val routine = samplePersistedRoutine(breakDurationSeconds = 8)
-        val viewModel = GuidedSessionPlayerViewModel(
+        val viewModel = createPlayerViewModel(
             routineRepository = FakeRoutineRepository(listOf(routine)),
-            sessionLogRepository = FakeSessionLogRepository(),
-            audioCueService = FakeAudioCueService(),
-            mediaAssetLocator = FakeMediaAssetLocator(),
-            routineIdentifier = "routine-1",
         )
         val initialState = viewModel.state.value
 
-        // Default break is 8s; session starts in Up Next for Exercise 1
         assertEquals(8, initialState.breakDurationSeconds)
-        // bilateralFirst: 2*6s * 2 sides + 3s switch = 27s; unilateralSecond: 1*6s = 6s; 2 Up Next breaks = 16s -> 49s
-        assertEquals(27, initialState.exercises[0].totalDurationSeconds(8))
+        assertEquals(29, initialState.exercises[0].totalDurationSeconds(8))
         assertEquals(6, initialState.exercises[1].totalDurationSeconds(8))
-        assertEquals(49, initialState.totalSessionDurationSeconds)
-        assertEquals(49, initialState.remainingSessionSeconds(currentCycleProgress = 0f))
+        // Total matches exact real-time duration including 11s initial intro break + 8s second break = 54s
+        assertEquals(54, initialState.totalSessionDurationSeconds)
+        assertEquals(54, initialState.remainingSessionSeconds(currentCycleProgress = 0f))
         assertEquals(0f, initialState.currentExerciseProgressFraction(currentCycleProgress = 0f), 0.001f)
 
-        // Enter Exercise 1 Active -> 41s remaining; halfway through Rep 1 (3s elapsed) -> 38s remaining, 9s left on current side
         viewModel.onIntent(GuidedSessionPlayerIntent.SkipBreak)
         val activeState = viewModel.state.value
-        assertEquals(38, activeState.remainingSessionSeconds(currentCycleProgress = 0.5f))
+        assertEquals(40, activeState.remainingSessionSeconds(currentCycleProgress = 0.5f))
         assertEquals(9f, activeState.remainingActiveSideSeconds(currentCycleProgress = 0.5f), 0.01f)
 
-        // Final 3 seconds of active side on Rep 2 (halfway through 6s rep)
         viewModel.onIntent(GuidedSessionPlayerIntent.CompleteRepetitionCycle)
         assertEquals(3f, viewModel.state.value.remainingActiveSideSeconds(currentCycleProgress = 0.5f), 0.01f)
     }
@@ -509,22 +644,14 @@ class GuidedSessionPlayerViewModelTest {
             breakDurationSeconds = 8,
             exercises = listOf(multiSetDetail, unilateralSecondDetail()),
         )
-        val viewModel = GuidedSessionPlayerViewModel(
+        val viewModel = createPlayerViewModel(
             routineRepository = FakeRoutineRepository(listOf(routine)),
-            sessionLogRepository = FakeSessionLogRepository(),
-            audioCueService = FakeAudioCueService(),
-            mediaAssetLocator = FakeMediaAssetLocator(),
-            routineIdentifier = "routine-1",
         )
 
-        // multiSetExercise: 2 sets * 10s + 8s between-set break = 28s; second exercise = 6s; 2 Up Next breaks = 16s -> 50s
         assertEquals(28, viewModel.state.value.exercises[0].totalDurationSeconds(8))
-        assertEquals(50, viewModel.state.value.totalSessionDurationSeconds)
+        assertEquals(53, viewModel.state.value.totalSessionDurationSeconds)
 
-        // Enter Active for Set 1
         viewModel.onIntent(GuidedSessionPlayerIntent.SkipBreak)
-
-        // Complete Set 1 (2 reps) -> enters between-sets Break for Set 2 on same exercise
         viewModel.onIntent(GuidedSessionPlayerIntent.CompleteRepetitionCycle)
         viewModel.onIntent(GuidedSessionPlayerIntent.CompleteRepetitionCycle)
 
@@ -536,7 +663,6 @@ class GuidedSessionPlayerViewModelTest {
         assertEquals(2, viewModel.state.value.currentSet)
         assertEquals(1, viewModel.state.value.currentRepetition)
 
-        // Skip between-sets Break -> Active Set 2
         viewModel.onIntent(GuidedSessionPlayerIntent.SkipBreak)
         assertEquals(GuidedPlayerMode.ACTIVE, viewModel.state.value.mode)
         assertFalse(viewModel.state.value.isBetweenSetsBreak)
@@ -544,7 +670,6 @@ class GuidedSessionPlayerViewModelTest {
         assertFalse(viewModel.state.value.isUpNextBreak)
         assertEquals(2, viewModel.state.value.currentSet)
 
-        // Complete Set 2 (2 reps) -> advances to Break for Exercise 2 with currentSet reset to 1
         viewModel.onIntent(GuidedSessionPlayerIntent.CompleteRepetitionCycle)
         viewModel.onIntent(GuidedSessionPlayerIntent.CompleteRepetitionCycle)
 
@@ -563,12 +688,9 @@ class GuidedSessionPlayerViewModelTest {
                 ExerciseMediaKeys.BIRD_DOG to "asset:///videos/${ExerciseMediaKeys.BIRD_DOG}.mp4",
             ),
         )
-        val viewModel = GuidedSessionPlayerViewModel(
+        val viewModel = createPlayerViewModel(
             routineRepository = FakeRoutineRepository(listOf(samplePersistedRoutine())),
-            sessionLogRepository = FakeSessionLogRepository(),
-            audioCueService = FakeAudioCueService(),
             mediaAssetLocator = fakeLocator,
-            routineIdentifier = "routine-1",
         )
 
         assertEquals(
@@ -576,7 +698,6 @@ class GuidedSessionPlayerViewModelTest {
             viewModel.state.value.currentExerciseVideoPath,
         )
 
-        // Advance to second exercise (Glute Bridge) which has no bundled video -> null fallback
         viewModel.onIntent(GuidedSessionPlayerIntent.NextExercise)
         assertNull(viewModel.state.value.currentExerciseVideoPath)
         assertEquals(
@@ -590,12 +711,9 @@ class GuidedSessionPlayerViewModelTest {
         val fakeAudio = FakeAudioCueService()
         val store = ViewModelStore()
         val viewModel = createStoredViewModel(store) {
-            GuidedSessionPlayerViewModel(
+            createPlayerViewModel(
                 routineRepository = FakeRoutineRepository(listOf(samplePersistedRoutine())),
-                sessionLogRepository = FakeSessionLogRepository(),
                 audioCueService = fakeAudio,
-                mediaAssetLocator = FakeMediaAssetLocator(),
-                routineIdentifier = "routine-1",
             )
         }
 
@@ -614,18 +732,18 @@ class GuidedSessionPlayerViewModelTest {
             exercises = listOf(unilateralSecondDetail(targetRepetitions = 1, sets = 1)),
         )
         val viewModel = createStoredViewModel(store) {
-            GuidedSessionPlayerViewModel(
+            createPlayerViewModel(
                 routineRepository = FakeRoutineRepository(listOf(singleExerciseRoutine)),
-                sessionLogRepository = FakeSessionLogRepository(),
                 audioCueService = fakeAudio,
-                mediaAssetLocator = FakeMediaAssetLocator(),
-                routineIdentifier = "routine-1",
             )
         }
 
         viewModel.onIntent(GuidedSessionPlayerIntent.SkipBreak)
         viewModel.onIntent(GuidedSessionPlayerIntent.CompleteRepetitionCycle)
-        assertEquals(listOf(AudioCueKeys.SESSION_COMPLETE), fakeAudio.playedCueKeys)
+        assertEquals(
+            "Session complete. Great job taking care of yourself.",
+            fakeAudio.playedCues.last().spokenText,
+        )
 
         store.clear()
         assertFalse(fakeAudio.isReleased)

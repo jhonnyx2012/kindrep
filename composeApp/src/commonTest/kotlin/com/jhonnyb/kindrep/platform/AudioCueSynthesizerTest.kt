@@ -9,11 +9,17 @@ import kotlin.test.assertTrue
 class AudioCueSynthesizerTest {
 
     @Test
-    fun allStandardCueKeysSynthesizeNonEmptyCalmPcmBuffers() {
+    fun allStandardAndExpandedCueKeysSynthesizeNonEmptyCalmPcmBuffers() {
         val cueKeys = listOf(
             AudioCueKeys.READY,
+            AudioCueKeys.SESSION_START,
+            AudioCueKeys.UP_NEXT,
+            AudioCueKeys.COUNTDOWN_TICK,
+            AudioCueKeys.COUNTDOWN_GO,
+            AudioCueKeys.EXERCISE_START_SKIP,
             AudioCueKeys.SWITCH_SIDES,
             AudioCueKeys.BREAK_START,
+            AudioCueKeys.BETWEEN_SETS_REST,
             AudioCueKeys.SESSION_COMPLETE,
         )
 
@@ -29,6 +35,14 @@ class AudioCueSynthesizerTest {
     }
 
     @Test
+    fun softPluckOctaveCountdownGoIsSubstantiallyLongerThanCountdownTick() {
+        val tickSamples = AudioCueSynthesizer.synthesizePcm16(AudioCueKeys.COUNTDOWN_TICK).size
+        val goSamples = AudioCueSynthesizer.synthesizePcm16(AudioCueKeys.COUNTDOWN_GO).size
+
+        assertTrue(goSamples > tickSamples * 2, "Expected Go tone ($goSamples) to sustain longer than Tick ($tickSamples)")
+    }
+
+    @Test
     fun sessionCompleteChimeIsLongerThanShortTransitionCues() {
         val readySamples = AudioCueSynthesizer.synthesizePcm16(AudioCueKeys.READY).size
         val switchSidesSamples = AudioCueSynthesizer.synthesizePcm16(AudioCueKeys.SWITCH_SIDES).size
@@ -36,6 +50,24 @@ class AudioCueSynthesizerTest {
 
         assertTrue(completeSamples > readySamples)
         assertTrue(completeSamples > switchSidesSamples)
+    }
+
+    @Test
+    fun rainyWindowAmbientLoopHasExactTwentyEightSecondLengthFullLevelAndSeamlessLoopEdge() {
+        val pcm = AudioCueSynthesizer.synthesizeAmbientLoopPcm16()
+
+        assertEquals(
+            AudioCueSynthesizer.SAMPLE_RATE_HZ * AudioCueSynthesizer.AMBIENT_LOOP_DURATION_SECONDS,
+            pcm.size,
+        )
+        val peak = AudioCueSynthesizer.peakAbsoluteAmplitude(pcm)
+        assertTrue(peak in 24_000..31_000, "Expected full warm ambient peak, got $peak")
+
+        val boundaryDelta = abs(pcm.first().toInt() - pcm.last().toInt())
+        assertTrue(
+            boundaryDelta <= 1_400,
+            "Expected seamless loop boundary without click, got delta=$boundaryDelta",
+        )
     }
 
     @Test
@@ -55,7 +87,7 @@ class AudioCueSynthesizerTest {
 
     @Test
     fun wavEncodingProducesValidRiffWaveHeaderAndMatchingPayloadLength() {
-        val pcm = AudioCueSynthesizer.synthesizePcm16(AudioCueKeys.READY)
+        val pcm = AudioCueSynthesizer.synthesizePcm16(AudioCueKeys.COUNTDOWN_GO)
         val wav = AudioCueSynthesizer.encodeWav(pcm)
 
         assertEquals(AudioCueSynthesizer.WAV_HEADER_SIZE_BYTES + pcm.size * 2, wav.size)

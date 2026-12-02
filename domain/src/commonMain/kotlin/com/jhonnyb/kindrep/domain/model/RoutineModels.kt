@@ -69,6 +69,7 @@ data class RoutineExerciseDetail(
                 GuidedExerciseItem(
                     identifier = routineExercise.id,
                     exerciseId = exercise.id,
+                    exerciseName = exercise.name,
                     mediaKey = exercise.mediaKey,
                     targetRepetitions = 1,
                     sets = routineExercise.sets.coerceAtLeast(1),
@@ -92,6 +93,7 @@ data class RoutineExerciseDetail(
                 GuidedExerciseItem(
                     identifier = routineExercise.id,
                     exerciseId = exercise.id,
+                    exerciseName = exercise.name,
                     mediaKey = exercise.mediaKey,
                     targetRepetitions = routineExercise.targetRepetitions.coerceAtLeast(1),
                     sets = routineExercise.sets.coerceAtLeast(1),
@@ -123,8 +125,11 @@ data class RoutineWithExercises(
         get() {
             if (exercises.isEmpty()) return 0
             val safeBreakSeconds = routine.breakDurationSeconds.coerceAtLeast(0)
+            val initialBreakSeconds = initialBreakDurationSeconds(safeBreakSeconds)
+            val subsequentBreaksSeconds = (exercises.size - 1).coerceAtLeast(0) * safeBreakSeconds
             return exercises.sumOf { it.totalDurationSeconds(safeBreakSeconds) } +
-                exercises.size * safeBreakSeconds
+                initialBreakSeconds +
+                subsequentBreaksSeconds
         }
 
     val estimatedDurationMinutes: Int
@@ -142,7 +147,17 @@ data class RoutineWithExercises(
 
     companion object {
         const val DEFAULT_MAX_PREVIEW_EXERCISES: Int = 5
+        const val INITIAL_SESSION_BREAK_EXTRA_SECONDS: Int = 3
+        const val MINIMUM_INITIAL_SESSION_BREAK_SECONDS: Int = 10
         private const val SECONDS_PER_MINUTE: Int = 60
         private const val SECONDS_PER_HALF_MINUTE: Int = 30
+
+        fun initialBreakDurationSeconds(breakDurationSeconds: Int): Int {
+            val safeBreakSeconds = breakDurationSeconds.coerceAtLeast(0)
+            return maxOf(
+                safeBreakSeconds + INITIAL_SESSION_BREAK_EXTRA_SECONDS,
+                MINIMUM_INITIAL_SESSION_BREAK_SECONDS,
+            )
+        }
     }
 }

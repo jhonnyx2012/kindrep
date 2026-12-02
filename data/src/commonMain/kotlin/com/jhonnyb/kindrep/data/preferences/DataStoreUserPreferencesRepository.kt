@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import com.jhonnyb.kindrep.domain.model.BackgroundAudioMode
 import com.jhonnyb.kindrep.domain.model.ThemePreference
 import com.jhonnyb.kindrep.domain.model.UserPreferences
 import com.jhonnyb.kindrep.domain.repository.UserPreferencesRepository
@@ -36,6 +37,8 @@ class DataStoreUserPreferencesRepository(
                         ?: UserPreferences.BREAK_DURATION_SHORT_SECONDS,
                 ),
                 themePreference = parseThemePreference(storedPreferences[THEME_PREFERENCE_KEY]),
+                selectedVoiceId = UserPreferences.normalizeVoiceId(storedPreferences[SELECTED_VOICE_ID_KEY]),
+                backgroundAudioMode = parseBackgroundAudioMode(storedPreferences[BACKGROUND_AUDIO_MODE_KEY]),
             )
         }
         .distinctUntilChanged()
@@ -59,12 +62,35 @@ class DataStoreUserPreferencesRepository(
         }
     }
 
+    override suspend fun updateSelectedVoiceId(voiceId: String?) {
+        val normalizedVoiceId = UserPreferences.normalizeVoiceId(voiceId)
+        dataStore.edit { mutablePreferences ->
+            if (normalizedVoiceId == null) {
+                mutablePreferences.remove(SELECTED_VOICE_ID_KEY)
+            } else {
+                mutablePreferences[SELECTED_VOICE_ID_KEY] = normalizedVoiceId
+            }
+        }
+    }
+
+    override suspend fun updateBackgroundAudioMode(backgroundAudioMode: BackgroundAudioMode) {
+        dataStore.edit { mutablePreferences ->
+            mutablePreferences[BACKGROUND_AUDIO_MODE_KEY] = backgroundAudioMode.name
+        }
+    }
+
     private fun parseThemePreference(rawValue: String?): ThemePreference =
         ThemePreference.entries.firstOrNull { it.name == rawValue } ?: ThemePreference.SYSTEM
+
+    private fun parseBackgroundAudioMode(rawValue: String?): BackgroundAudioMode =
+        BackgroundAudioMode.entries.firstOrNull { it.name == rawValue }
+            ?: BackgroundAudioMode.EXTERNAL_OR_SILENCE
 
     private companion object {
         val DISCLAIMER_ACCEPTED_KEY = booleanPreferencesKey("disclaimer_accepted")
         val DEFAULT_BREAK_DURATION_SECONDS_KEY = intPreferencesKey("default_break_duration_seconds")
         val THEME_PREFERENCE_KEY = stringPreferencesKey("theme_preference")
+        val SELECTED_VOICE_ID_KEY = stringPreferencesKey("selected_voice_id")
+        val BACKGROUND_AUDIO_MODE_KEY = stringPreferencesKey("background_audio_mode")
     }
 }

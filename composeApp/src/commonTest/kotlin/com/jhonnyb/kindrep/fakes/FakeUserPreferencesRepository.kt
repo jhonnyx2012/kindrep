@@ -1,5 +1,6 @@
 package com.jhonnyb.kindrep.fakes
 
+import com.jhonnyb.kindrep.domain.model.BackgroundAudioMode
 import com.jhonnyb.kindrep.domain.model.ThemePreference
 import com.jhonnyb.kindrep.domain.model.UserPreferences
 import com.jhonnyb.kindrep.domain.repository.UserPreferencesRepository
@@ -29,5 +30,14 @@ class FakeUserPreferencesRepository(
 
     override suspend fun updateThemePreference(themePreference: ThemePreference) {
         preferencesState.update { it.copy(themePreference = themePreference) }
+    }
+
+    override suspend fun updateSelectedVoiceId(voiceId: String?) {
+        val normalized = UserPreferences.normalizeVoiceId(voiceId)
+        preferencesState.update { it.copy(selectedVoiceId = normalized) }
+    }
+
+    override suspend fun updateBackgroundAudioMode(backgroundAudioMode: BackgroundAudioMode) {
+        preferencesState.update { it.copy(backgroundAudioMode = backgroundAudioMode) }
     }
 }

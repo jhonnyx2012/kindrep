@@ -4,8 +4,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.jhonnyb.kindrep.domain.repository.ExerciseCatalogRepository
 import com.jhonnyb.kindrep.domain.repository.UserPreferencesRepository
-import com.jhonnyb.kindrep.domain.service.AudioCueKeys
-import com.jhonnyb.kindrep.domain.service.AudioCueService
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -18,7 +16,6 @@ import kotlinx.coroutines.launch
 class ApplicationShellViewModel(
     private val userPreferencesRepository: UserPreferencesRepository,
     private val exerciseCatalogRepository: ExerciseCatalogRepository,
-    private val audioCueService: AudioCueService,
 ) : ViewModel() {
 
     private val mutableState = MutableStateFlow(ApplicationShellState())
@@ -86,7 +83,6 @@ class ApplicationShellViewModel(
     }
 
     private fun handleStartSession(routineIdentifier: String) {
-        audioCueService.playCue(AudioCueKeys.READY)
         effectChannel.trySend(
             ApplicationShellEffect.NavigateToGuidedSession(routineIdentifier = routineIdentifier),
         )

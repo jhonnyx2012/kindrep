@@ -7,6 +7,7 @@ import com.jhonnyb.kindrep.domain.repository.SessionLogRepository
 import com.jhonnyb.kindrep.domain.repository.UserPreferencesRepository
 import com.jhonnyb.kindrep.domain.service.AudioCueService
 import com.jhonnyb.kindrep.domain.service.MediaAssetLocator
+import com.jhonnyb.kindrep.domain.service.SessionAudioCueScriptResolver
 import com.jhonnyb.kindrep.fakes.FakeAudioCueService
 import com.jhonnyb.kindrep.fakes.FakeExerciseCatalogRepository
 import com.jhonnyb.kindrep.fakes.FakeMediaAssetLocator
@@ -67,6 +68,7 @@ class DependencyInjectionGraphTest {
         assertNotNull(koin.get<RoutineRepository>())
         assertNotNull(koin.get<SessionLogRepository>())
         assertNotNull(koin.get<AudioCueService>())
+        assertNotNull(koin.get<SessionAudioCueScriptResolver>())
         assertNotNull(koin.get<MediaAssetLocator>())
         assertNotNull(koin.get<ApplicationShellViewModel>())
         assertNotNull(koin.get<TodayViewModel>())

@@ -55,6 +55,8 @@ import com.jhonnyb.kindrep.domain.model.ExercisePhase
 import com.jhonnyb.kindrep.domain.model.ExerciseSide
 import com.jhonnyb.kindrep.domain.model.RoutineOverview
 import com.jhonnyb.kindrep.generated.resources.Res
+import com.jhonnyb.kindrep.generated.resources.player_ambient_off
+import com.jhonnyb.kindrep.generated.resources.player_ambient_on
 import com.jhonnyb.kindrep.generated.resources.player_break_seconds_format
 import com.jhonnyb.kindrep.generated.resources.player_exit_action
 import com.jhonnyb.kindrep.generated.resources.player_hold_seconds_suffix
@@ -241,6 +243,7 @@ fun ActiveDistanceModeHud(
 @Composable
 fun AutoHidingTransportOverlay(
     isPaused: Boolean,
+    isBuiltInAmbientEnabled: Boolean = false,
     onIntent: (GuidedSessionPlayerIntent) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -275,6 +278,38 @@ fun AutoHidingTransportOverlay(
                 Text(
                     text = stringResource(Res.string.player_exit_action),
                     style = MaterialTheme.typography.titleMedium,
+                )
+            }
+            OutlinedButton(
+                onClick = { onIntent(GuidedSessionPlayerIntent.ToggleBackgroundAmbient) },
+                shape = RoundedCornerShape(22.dp),
+                border = BorderStroke(
+                    width = 1.dp,
+                    color = if (isBuiltInAmbientEnabled) palette.primary else palette.border,
+                ),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    containerColor = if (isBuiltInAmbientEnabled) {
+                        palette.primarySoft.copy(alpha = 0.96f)
+                    } else {
+                        palette.surface.copy(alpha = 0.94f)
+                    },
+                    contentColor = if (isBuiltInAmbientEnabled) {
+                        palette.primary
+                    } else {
+                        palette.textPrimary
+                    },
+                ),
+                modifier = Modifier.height(44.dp),
+            ) {
+                Text(
+                    text = stringResource(
+                        if (isBuiltInAmbientEnabled) {
+                            Res.string.player_ambient_on
+                        } else {
+                            Res.string.player_ambient_off
+                        },
+                    ),
+                    style = MaterialTheme.typography.labelLarge,
                 )
             }
             OutlinedButton(

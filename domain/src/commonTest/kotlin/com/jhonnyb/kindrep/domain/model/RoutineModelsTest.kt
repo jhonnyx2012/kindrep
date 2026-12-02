@@ -45,9 +45,9 @@ class RoutineModelsTest {
             exercises = listOf(detail),
         )
 
-        // 5 reps * 4.0s = 20s active + 5s up-next break = 25s -> minimum 1 minute
+        // 5 reps * 4.0s = 20s active + 10s initial intro break = 30s -> minimum 1 minute
         assertEquals(20, detail.singleSideDurationSeconds)
-        assertEquals(25, routineWithExercises.estimatedDurationSeconds)
+        assertEquals(30, routineWithExercises.estimatedDurationSeconds)
         assertEquals(1, routineWithExercises.estimatedDurationMinutes)
     }
 
@@ -74,10 +74,10 @@ class RoutineModelsTest {
             exercise = exercise,
         )
 
-        // Single side: ceil(8 * 5.5) = 44s; single set: 44 * 2 + 3 = 91s; 2 sets + 5s rest = 187s
+        // Single side: ceil(8 * 5.5) = 44s; single set: 44 * 2 + 5 = 93s; 2 sets + 5s rest = 191s
         assertEquals(44, detail.singleSideDurationSeconds)
-        assertEquals(91, detail.singleSetDurationSeconds)
-        assertEquals(187, detail.totalDurationSeconds(betweenSetBreakSeconds = 5))
+        assertEquals(93, detail.singleSetDurationSeconds)
+        assertEquals(191, detail.totalDurationSeconds(betweenSetBreakSeconds = 5))
     }
 
     @Test
@@ -108,9 +108,9 @@ class RoutineModelsTest {
             exercises = listOf(detail),
         )
 
-        // 2 sets of 45s + 10s between sets = 100s + 10s up-next break = 110s -> ~2 min
+        // 2 sets of 45s + 10s between sets = 100s + 13s initial intro break = 113s -> ~2 min
         assertEquals(45, detail.singleSideDurationSeconds)
-        assertEquals(110, routineWithExercises.estimatedDurationSeconds)
+        assertEquals(113, routineWithExercises.estimatedDurationSeconds)
         assertEquals(2, routineWithExercises.estimatedDurationMinutes)
     }
 

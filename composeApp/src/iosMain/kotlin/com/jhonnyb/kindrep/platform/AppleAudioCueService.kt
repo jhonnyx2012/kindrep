@@ -1,6 +1,9 @@
 package com.jhonnyb.kindrep.platform
 
+import com.jhonnyb.kindrep.domain.model.VoiceOption
+import com.jhonnyb.kindrep.domain.service.AudioCueKeys
 import com.jhonnyb.kindrep.domain.service.AudioCueService
+import com.jhonnyb.kindrep.domain.service.AudioCueSpeech
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.usePinned
@@ -11,12 +14,22 @@ import platform.AVFAudio.AVAudioSessionCategoryOptionDuckOthers
 import platform.AVFAudio.AVAudioSessionCategoryOptionMixWithOthers
 import platform.AVFAudio.AVAudioSessionCategoryPlayback
 import platform.AVFAudio.AVAudioSessionSetActiveOptionNotifyOthersOnDeactivation
+import platform.AVFAudio.AVSpeechBoundary
+import platform.AVFAudio.AVSpeechSynthesisVoice
+import platform.AVFAudio.AVSpeechSynthesisVoiceQualityEnhanced
+import platform.AVFAudio.AVSpeechSynthesizer
+import platform.AVFAudio.AVSpeechSynthesizerDelegateProtocol
+import platform.AVFAudio.AVSpeechUtterance
+import platform.AVFAudio.AVSpeechUtteranceDefaultSpeechRate
 import platform.AVFAudio.setActive
 import platform.Foundation.NSBundle
 import platform.Foundation.NSData
 import platform.Foundation.NSError
+import platform.Foundation.NSLocale
 import platform.Foundation.NSURL
+import platform.Foundation.currentLocale
 import platform.Foundation.dataWithBytes
+import platform.Foundation.languageCode
 import platform.darwin.NSObject
 
 @OptIn(ExperimentalForeignApi::class)
@@ -24,25 +37,86 @@ class AppleAudioCueService : AudioCueService {
 
     private var activePlayer: AVAudioPlayer? = null
     private var activeDelegate: PlaybackCompletionDelegate? = null
+    private var ambientPlayer: AVAudioPlayer? = null
+    private var isAmbientRequested: Boolean = false
+    private var chimeGeneration: Long = 0L
+    private var speechGeneration: Long = 0L
+    private var isChimeActive: Boolean = false
+    private var isSpeechActive: Boolean = false
 
-    override fun playCue(cueKey: String) {
+    private val speechSynthesizer: AVSpeechSynthesizer = AVSpeechSynthesizer()
+    private var speechDelegate: SpeechCompletionDelegate? = null
+
+    private val cachedAmbientWavData: NSData? by lazy {
+        val wavBytes = AudioCueSynthesizer.synthesizeAmbientLoopWavBytes()
+        if (wavBytes.isEmpty()) return@lazy null
+        wavBytes.usePinned { pinned ->
+            NSData.dataWithBytes(
+                bytes = pinned.addressOf(0),
+                length = wavBytes.size.toULong(),
+            )
+        }
+    }
+
+    override fun playCue(
+        cueKey: String,
+        spokenText: String?,
+        voiceId: String?,
+    ) {
         val normalizedKey = cueKey.trim()
-        if (normalizedKey.isEmpty()) return
+        val normalizedSpeech = spokenText?.trim()?.takeIf { it.isNotEmpty() }
+        if (normalizedKey.isEmpty() && normalizedSpeech == null) return
 
-        stopActivePlayer(deactivateSession = false)
-        configureAndActivateDuckingSession()
+        val chimeToken = if (normalizedKey.isNotEmpty()) ++chimeGeneration else -1L
+        val speechToken = if (normalizedSpeech != null) ++speechGeneration else -1L
+
+        if (normalizedKey.isNotEmpty()) {
+            stopActiveChimeOnly()
+            isChimeActive = true
+        }
+        if (normalizedSpeech != null) {
+            stopActiveSpeechOnly()
+            isSpeechActive = true
+            setAmbientDucked(ducked = true)
+            configureAndActivateDuckingSession()
+        } else if (!isSpeechActive) {
+            configureAmbientSession()
+        }
+
+        val onChimeFinished: () -> Unit = {
+            if (chimeToken != -1L && chimeGeneration == chimeToken) {
+                isChimeActive = false
+            }
+            if (normalizedSpeech != null && speechGeneration == speechToken) {
+                speakUtterance(
+                    text = normalizedSpeech,
+                    voiceId = voiceId,
+                    token = speechToken,
+                )
+            } else {
+                restoreAudioSessionIfIdle()
+            }
+        }
+
+        if (normalizedKey.isEmpty()) {
+            onChimeFinished()
+            return
+        }
 
         val player = createPlayerForBundledAsset(normalizedKey)
             ?: createPlayerForSynthesizedCue(normalizedKey)
         if (player == null) {
-            deactivateAudioSession()
+            onChimeFinished()
             return
         }
 
         val delegate = PlaybackCompletionDelegate(
             onFinished = { finishedPlayer ->
                 if (activePlayer === finishedPlayer) {
-                    stopActivePlayer(deactivateSession = true)
+                    activePlayer?.delegate = null
+                    activePlayer = null
+                    activeDelegate = null
+                    onChimeFinished()
                 }
             },
         )
@@ -51,12 +125,154 @@ class AppleAudioCueService : AudioCueService {
         player.delegate = delegate
         player.prepareToPlay()
         if (!player.play()) {
-            stopActivePlayer(deactivateSession = true)
+            activePlayer = null
+            activeDelegate = null
+            onChimeFinished()
+        }
+    }
+
+    override fun previewVoice(
+        voiceId: String?,
+        sampleText: String,
+    ) {
+        val normalizedSpeech = sampleText.trim()
+        if (normalizedSpeech.isEmpty()) return
+
+        val token = ++speechGeneration
+        stopActiveSpeechOnly()
+        isSpeechActive = true
+        setAmbientDucked(ducked = true)
+        configureAndActivateDuckingSession()
+        speakUtterance(
+            text = normalizedSpeech,
+            voiceId = voiceId,
+            token = token,
+        )
+    }
+
+    override suspend fun getAvailableVoices(): List<VoiceOption> {
+        val defaultLanguage = NSLocale.currentLocale.languageCode
+        val voices = AVSpeechSynthesisVoice.speechVoices()
+            .filterIsInstance<AVSpeechSynthesisVoice>()
+
+        return voices
+            .distinctBy { it.identifier }
+            .sortedWith(
+                compareByDescending<AVSpeechSynthesisVoice> {
+                    it.language.startsWith(defaultLanguage, ignoreCase = true)
+                }
+                    .thenByDescending { it.quality }
+                    .thenBy { it.language }
+                    .thenBy { it.name },
+            )
+            .map { voice ->
+                VoiceOption(
+                    id = voice.identifier,
+                    displayName = "${voice.name} (${voice.language})",
+                    localeTag = voice.language,
+                    isEnhancedQuality = voice.quality >= AVSpeechSynthesisVoiceQualityEnhanced,
+                )
+            }
+    }
+
+    override fun setAmbientPlaybackEnabled(enabled: Boolean) {
+        if (isAmbientRequested == enabled && (ambientPlayer != null || !enabled)) {
+            return
+        }
+        isAmbientRequested = enabled
+        if (!enabled) {
+            stopAmbientPlayer()
+            if (activePlayer == null && !speechSynthesizer.speaking) {
+                deactivateAudioSession()
+            }
+            return
+        }
+
+        configureAmbientSession()
+        val player = createPlayerForBundledAsset(AudioCueKeys.AMBIENT_CALM)
+            ?: cachedAmbientWavData?.let { AVAudioPlayer(data = it, error = null) }
+            ?: return
+
+        stopAmbientPlayer()
+        player.numberOfLoops = -1
+        player.volume = if (activePlayer != null || speechSynthesizer.speaking) {
+            AMBIENT_DUCKED_GAIN
+        } else {
+            AMBIENT_NORMAL_GAIN
+        }
+        player.prepareToPlay()
+        if (player.play()) {
+            ambientPlayer = player
         }
     }
 
     override fun release() {
-        stopActivePlayer(deactivateSession = true)
+        ++chimeGeneration
+        ++speechGeneration
+        isAmbientRequested = false
+        stopActiveChimeOnly()
+        stopActiveSpeechOnly()
+        stopAmbientPlayer()
+        deactivateAudioSession()
+    }
+
+    private fun speakUtterance(
+        text: String,
+        voiceId: String?,
+        token: Long,
+    ) {
+        val utterance = AVSpeechUtterance.speechUtteranceWithString(text).apply {
+            rate = AVSpeechUtteranceDefaultSpeechRate * AudioCueSpeech.VOICE_SPEECH_RATE
+            val normalizedVoiceId = voiceId?.trim()?.takeIf { it.isNotEmpty() }
+            if (normalizedVoiceId != null) {
+                voice = AVSpeechSynthesisVoice.voiceWithIdentifier(normalizedVoiceId)
+            }
+        }
+
+        val delegate = SpeechCompletionDelegate(
+            onFinished = {
+                finishSpeechIfCurrent(token)
+            },
+        )
+        speechDelegate = delegate
+        speechSynthesizer.delegate = delegate
+        speechSynthesizer.speakUtterance(utterance)
+    }
+
+    private fun finishSpeechIfCurrent(token: Long) {
+        if (speechGeneration != token) return
+        isSpeechActive = false
+        speechSynthesizer.delegate = null
+        speechDelegate = null
+        restoreAudioSessionIfIdle()
+    }
+
+    private fun restoreAudioSessionIfIdle() {
+        if (!isSpeechActive) {
+            setAmbientDucked(ducked = false)
+        }
+        if (isChimeActive || isSpeechActive) return
+        if (isAmbientRequested && ambientPlayer != null) {
+            configureAmbientSession()
+        } else {
+            deactivateAudioSession()
+        }
+    }
+
+    private fun setAmbientDucked(ducked: Boolean) {
+        val player = ambientPlayer ?: return
+        val targetVolume = if (ducked) AMBIENT_DUCKED_GAIN else AMBIENT_NORMAL_GAIN
+        val fadeSeconds = if (ducked) AMBIENT_DUCK_FADE_SECONDS else AMBIENT_RESTORE_FADE_SECONDS
+        player.setVolume(targetVolume, fadeDuration = fadeSeconds)
+    }
+
+    private fun stopAmbientPlayer() {
+        ambientPlayer?.let { player ->
+            if (player.playing) {
+                player.stop()
+            }
+        }
+        ambientPlayer = null
     }
 
     private fun createPlayerForBundledAsset(normalizedKey: String): AVAudioPlayer? {
@@ -96,6 +312,16 @@ class AppleAudioCueService : AudioCueService {
         return AVAudioPlayer(data = wavData, error = null)
     }
 
+    private fun configureAmbientSession() {
+        val session = AVAudioSession.sharedInstance()
+        session.setCategory(
+            category = AVAudioSessionCategoryPlayback,
+            withOptions = AVAudioSessionCategoryOptionMixWithOthers,
+            error = null,
+        )
+        session.setActive(active = true, error = null)
+    }
+
     private fun configureAndActivateDuckingSession() {
         val session = AVAudioSession.sharedInstance()
         session.setCategory(
@@ -114,7 +340,7 @@ class AppleAudioCueService : AudioCueService {
         )
     }
 
-    private fun stopActivePlayer(deactivateSession: Boolean) {
+    private fun stopActiveChimeOnly() {
         activePlayer?.let { player ->
             player.delegate = null
             if (player.playing) {
@@ -123,10 +349,16 @@ class AppleAudioCueService : AudioCueService {
         }
         activePlayer = null
         activeDelegate = null
+        isChimeActive = false
+    }
 
-        if (deactivateSession) {
-            deactivateAudioSession()
+    private fun stopActiveSpeechOnly() {
+        speechSynthesizer.delegate = null
+        speechDelegate = null
+        if (speechSynthesizer.speaking) {
+            speechSynthesizer.stopSpeakingAtBoundary(AVSpeechBoundary.AVSpeechBoundaryImmediate)
         }
+        isSpeechActive = false
     }
 
     private class PlaybackCompletionDelegate(
@@ -141,8 +373,30 @@ class AppleAudioCueService : AudioCueService {
         }
     }
 
+    private class SpeechCompletionDelegate(
+        private val onFinished: () -> Unit,
+    ) : NSObject(), AVSpeechSynthesizerDelegateProtocol {
+        override fun speechSynthesizer(
+            synthesizer: AVSpeechSynthesizer,
+            didFinishSpeechUtterance: AVSpeechUtterance,
+        ) {
+            onFinished()
+        }
+
+        override fun speechSynthesizer(
+            synthesizer: AVSpeechSynthesizer,
+            didCancelSpeechUtterance: AVSpeechUtterance,
+        ) {
+            onFinished()
+        }
+    }
+
     private companion object {
         const val AUDIO_BUNDLE_DIRECTORY = "audio"
+        const val AMBIENT_NORMAL_GAIN = 1.0f
+        const val AMBIENT_DUCKED_GAIN = 0.28f
+        const val AMBIENT_DUCK_FADE_SECONDS = 0.08
+        const val AMBIENT_RESTORE_FADE_SECONDS = 0.30
         val SUPPORTED_AUDIO_EXTENSIONS = listOf("m4a", "wav", "mp3")
     }
 }

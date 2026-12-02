@@ -32,6 +32,7 @@ data class GuidedSessionPlayerState(
     val isPaused: Boolean = false,
     val isInfoSheetVisible: Boolean = false,
     val isControlsVisible: Boolean = true,
+    val isBuiltInAmbientEnabled: Boolean = false,
     val breakDurationSeconds: Int = DEFAULT_BREAK_SECONDS,
     val totalBreakSeconds: Int = DEFAULT_BREAK_SECONDS,
     val remainingBreakSeconds: Int = DEFAULT_BREAK_SECONDS,
@@ -65,8 +66,12 @@ data class GuidedSessionPlayerState(
         get() = if (exercises.isEmpty()) {
             0
         } else {
+            val initialBreakSeconds = com.jhonnyb.kindrep.domain.model.RoutineWithExercises
+                .initialBreakDurationSeconds(breakDurationSeconds)
+            val subsequentBreaksSeconds = (exercises.size - 1).coerceAtLeast(0) * breakDurationSeconds
             exercises.sumOf { it.totalDurationSeconds(breakDurationSeconds) } +
-                exercises.size * breakDurationSeconds
+                initialBreakSeconds +
+                subsequentBreaksSeconds
         }
 
     fun remainingSessionSeconds(currentCycleProgress: Float): Int {
@@ -180,7 +185,7 @@ data class GuidedSessionPlayerState(
 
     companion object {
         const val DEFAULT_BREAK_SECONDS: Int = 8
-        const val SWITCH_SIDES_DURATION_SECONDS: Int = 3
+        const val SWITCH_SIDES_DURATION_SECONDS: Int = 5
         const val BREAK_EXTENSION_SECONDS: Int = 5
         const val MINIMUM_PHASE_CHANGE_INTERVAL_MILLISECONDS: Long = 1_000L
     }
@@ -192,6 +197,7 @@ sealed interface GuidedSessionPlayerIntent {
     data object NextExercise : GuidedSessionPlayerIntent
     data object ToggleControls : GuidedSessionPlayerIntent
     data object HideControls : GuidedSessionPlayerIntent
+    data object ToggleBackgroundAmbient : GuidedSessionPlayerIntent
     data object OpenInfoSheet : GuidedSessionPlayerIntent
     data object DismissInfoSheet : GuidedSessionPlayerIntent
     data object AddBreakTime : GuidedSessionPlayerIntent
@@ -205,6 +211,7 @@ sealed interface GuidedSessionPlayerIntent {
     ) : GuidedSessionPlayerIntent
 
     data object TickTimerSecond : GuidedSessionPlayerIntent
+    data class ActiveCountdownSecond(val remainingSeconds: Int) : GuidedSessionPlayerIntent
     data object ExitSession : GuidedSessionPlayerIntent
 }
 

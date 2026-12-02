@@ -6,11 +6,28 @@ enum class ThemePreference {
     DARK,
 }
 
+enum class BackgroundAudioMode {
+    EXTERNAL_OR_SILENCE,
+    BUILT_IN_CALM_AMBIENT,
+}
+
+data class VoiceOption(
+    val id: String,
+    val displayName: String,
+    val localeTag: String,
+    val isEnhancedQuality: Boolean = false,
+)
+
 data class UserPreferences(
     val hasAcceptedDisclaimer: Boolean = false,
     val defaultBreakDurationSeconds: Int = BREAK_DURATION_SHORT_SECONDS,
     val themePreference: ThemePreference = ThemePreference.SYSTEM,
+    val selectedVoiceId: String? = null,
+    val backgroundAudioMode: BackgroundAudioMode = BackgroundAudioMode.EXTERNAL_OR_SILENCE,
 ) {
+    val isBuiltInAmbientEnabled: Boolean
+        get() = backgroundAudioMode == BackgroundAudioMode.BUILT_IN_CALM_AMBIENT
+
     companion object {
         const val BREAK_DURATION_SHORT_SECONDS: Int = 5
         const val BREAK_DURATION_LONG_SECONDS: Int = 10
@@ -21,5 +38,8 @@ data class UserPreferences(
             } else {
                 BREAK_DURATION_SHORT_SECONDS
             }
+
+        fun normalizeVoiceId(voiceId: String?): String? =
+            voiceId?.trim()?.takeIf { it.isNotEmpty() }
     }
 }

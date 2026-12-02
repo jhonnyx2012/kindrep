@@ -129,6 +129,7 @@ data class GuidedExerciseItem(
     val peakHoldRatio: Float,
     val isBilateral: Boolean,
     val exerciseId: String = identifier,
+    val exerciseName: String = "",
     val mode: ExerciseExecutionMode = ExerciseExecutionMode.REPETITIONS,
     val holdSeconds: Int = 0,
     val practitionerNote: String? = null,
@@ -149,6 +150,6 @@ data class GuidedExerciseItem(
     }
 
     companion object {
-        const val SWITCH_SIDES_TRANSITION_SECONDS: Int = 3
+        const val SWITCH_SIDES_TRANSITION_SECONDS: Int = 5
     }
 }

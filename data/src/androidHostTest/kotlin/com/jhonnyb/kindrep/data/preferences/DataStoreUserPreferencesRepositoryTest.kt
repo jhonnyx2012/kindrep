@@ -1,5 +1,6 @@
 package com.jhonnyb.kindrep.data.preferences
 
+import com.jhonnyb.kindrep.domain.model.BackgroundAudioMode
 import com.jhonnyb.kindrep.domain.model.ThemePreference
 import com.jhonnyb.kindrep.domain.model.UserPreferences
 import kotlinx.coroutines.CoroutineScope
@@ -14,6 +15,7 @@ import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class DataStoreUserPreferencesRepositoryTest {
@@ -34,6 +36,8 @@ class DataStoreUserPreferencesRepositoryTest {
             assertFalse(initialPreferences.hasAcceptedDisclaimer)
             assertEquals(UserPreferences.BREAK_DURATION_SHORT_SECONDS, initialPreferences.defaultBreakDurationSeconds)
             assertEquals(ThemePreference.SYSTEM, initialPreferences.themePreference)
+            assertNull(initialPreferences.selectedVoiceId)
+            assertEquals(BackgroundAudioMode.EXTERNAL_OR_SILENCE, initialPreferences.backgroundAudioMode)
         } finally {
             storeScope.cancel()
         }
@@ -53,11 +57,15 @@ class DataStoreUserPreferencesRepositoryTest {
         firstRepository.recordDisclaimerAcceptance()
         firstRepository.updateDefaultBreakDurationSeconds(UserPreferences.BREAK_DURATION_LONG_SECONDS)
         firstRepository.updateThemePreference(ThemePreference.DARK)
+        firstRepository.updateSelectedVoiceId("  en-us-x-sfg-local  ")
+        firstRepository.updateBackgroundAudioMode(BackgroundAudioMode.BUILT_IN_CALM_AMBIENT)
 
         val updated = firstRepository.preferences.first()
         assertTrue(updated.hasAcceptedDisclaimer)
         assertEquals(UserPreferences.BREAK_DURATION_LONG_SECONDS, updated.defaultBreakDurationSeconds)
         assertEquals(ThemePreference.DARK, updated.themePreference)
+        assertEquals("en-us-x-sfg-local", updated.selectedVoiceId)
+        assertEquals(BackgroundAudioMode.BUILT_IN_CALM_AMBIENT, updated.backgroundAudioMode)
 
         firstJob.cancel()
         firstJob.join()
@@ -71,6 +79,9 @@ class DataStoreUserPreferencesRepositoryTest {
             )
             val reloaded = reloadedRepository.preferences.first()
             assertEquals(updated, reloaded)
+
+            reloadedRepository.updateSelectedVoiceId("   ")
+            assertNull(reloadedRepository.preferences.first().selectedVoiceId)
         } finally {
             reloadedScope.cancel()
         }

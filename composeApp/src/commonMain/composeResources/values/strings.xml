@@ -424,4 +424,23 @@
     <string name="routine_metadata_summary">%1$d exercises · ~%2$d min · %3$ds breaks</string>
     <string name="routine_metadata_summary_single">1 exercise · ~%1$d min · %2$ds breaks</string>
     <string name="routine_metadata_summary_empty">0 exercises · %1$ds breaks</string>
+
+    <!-- Guided Session Audio & Voice Cues (TTS) -->
+    <string name="audio_cue_start_session">Starting %1$s. Get into position.</string>
+    <string name="audio_cue_start_session_routine">Starting %1$s routine. Get into position.</string>
+    <string name="audio_cue_start_session_fallback">Starting your session. Get into position.</string>
+    <string name="audio_cue_up_next_reps">Up next: %1$s. %2$d reps.</string>
+    <string name="audio_cue_up_next_rep_singular">Up next: %1$s. 1 rep.</string>
+    <string name="audio_cue_up_next_reps_bilateral">Up next: %1$s. %2$d reps per side.</string>
+    <string name="audio_cue_up_next_rep_bilateral_singular">Up next: %1$s. 1 rep per side.</string>
+    <string name="audio_cue_up_next_hold">Up next: %1$s. %2$d seconds hold.</string>
+    <string name="audio_cue_up_next_hold_singular">Up next: %1$s. 1 second hold.</string>
+    <string name="audio_cue_up_next_hold_bilateral">Up next: %1$s. %2$d seconds hold per side.</string>
+    <string name="audio_cue_up_next_hold_bilateral_singular">Up next: %1$s. 1 second hold per side.</string>
+    <string name="audio_cue_exercise_start_skip">Let\'s go.</string>
+    <string name="audio_cue_switch_sides">Switch sides.</string>
+    <string name="audio_cue_between_sets_rest">Short rest before set %1$d.</string>
+    <string name="audio_cue_session_complete">Session complete. Great job taking care of yourself.</string>
+    <string name="player_ambient_on">Ambient: On</string>
+    <string name="player_ambient_off">Ambient: Off</string>
 </resources>

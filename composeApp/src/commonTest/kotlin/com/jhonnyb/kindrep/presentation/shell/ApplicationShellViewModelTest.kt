@@ -2,8 +2,6 @@ package com.jhonnyb.kindrep.presentation.shell
 
 import com.jhonnyb.kindrep.domain.model.ThemePreference
 import com.jhonnyb.kindrep.domain.model.UserPreferences
-import com.jhonnyb.kindrep.domain.service.AudioCueKeys
-import com.jhonnyb.kindrep.fakes.FakeAudioCueService
 import com.jhonnyb.kindrep.fakes.FakeExerciseCatalogRepository
 import com.jhonnyb.kindrep.fakes.FakeUserPreferencesRepository
 import com.jhonnyb.kindrep.navigation.TopLevelDestination
@@ -42,7 +40,6 @@ class ApplicationShellViewModelTest {
         val viewModel = ApplicationShellViewModel(
             userPreferencesRepository = FakeUserPreferencesRepository(),
             exerciseCatalogRepository = exerciseCatalogRepository,
-            audioCueService = FakeAudioCueService(),
         )
 
         assertEquals(1, exerciseCatalogRepository.seedInvocationCount)
@@ -65,7 +62,6 @@ class ApplicationShellViewModelTest {
         val viewModel = ApplicationShellViewModel(
             userPreferencesRepository = preferencesRepository,
             exerciseCatalogRepository = FakeExerciseCatalogRepository(),
-            audioCueService = FakeAudioCueService(),
         )
 
         assertTrue(viewModel.state.value.isPreferencesLoaded)
@@ -79,7 +75,6 @@ class ApplicationShellViewModelTest {
         val viewModel = ApplicationShellViewModel(
             userPreferencesRepository = preferencesRepository,
             exerciseCatalogRepository = FakeExerciseCatalogRepository(),
-            audioCueService = FakeAudioCueService(),
         )
 
         preferencesRepository.updateThemePreference(ThemePreference.LIGHT)
@@ -93,7 +88,6 @@ class ApplicationShellViewModelTest {
         val viewModel = ApplicationShellViewModel(
             userPreferencesRepository = preferencesRepository,
             exerciseCatalogRepository = FakeExerciseCatalogRepository(),
-            audioCueService = FakeAudioCueService(),
         )
         val emittedEffects = mutableListOf<ApplicationShellEffect>()
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
@@ -115,7 +109,6 @@ class ApplicationShellViewModelTest {
         val viewModel = ApplicationShellViewModel(
             userPreferencesRepository = FakeUserPreferencesRepository(),
             exerciseCatalogRepository = FakeExerciseCatalogRepository(),
-            audioCueService = FakeAudioCueService(),
         )
         val emittedEffects = mutableListOf<ApplicationShellEffect>()
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
@@ -148,7 +141,6 @@ class ApplicationShellViewModelTest {
         val viewModel = ApplicationShellViewModel(
             userPreferencesRepository = FakeUserPreferencesRepository(),
             exerciseCatalogRepository = FakeExerciseCatalogRepository(),
-            audioCueService = FakeAudioCueService(),
         )
         val emittedEffects = mutableListOf<ApplicationShellEffect>()
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
@@ -164,12 +156,10 @@ class ApplicationShellViewModelTest {
     }
 
     @Test
-    fun startingSessionPlaysReadyCueAndEmitsGuidedPlayerNavigationForRoutine() = runTest {
-        val audioCueService = FakeAudioCueService()
+    fun startingSessionEmitsGuidedPlayerNavigationForRoutine() = runTest {
         val viewModel = ApplicationShellViewModel(
             userPreferencesRepository = FakeUserPreferencesRepository(),
             exerciseCatalogRepository = FakeExerciseCatalogRepository(),
-            audioCueService = audioCueService,
         )
         val emittedEffects = mutableListOf<ApplicationShellEffect>()
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
@@ -178,7 +168,6 @@ class ApplicationShellViewModelTest {
 
         viewModel.onIntent(ApplicationShellIntent.StartSession("shoulder-mobility"))
 
-        assertEquals(listOf(AudioCueKeys.READY), audioCueService.playedCueKeys)
         assertEquals(
             listOf<ApplicationShellEffect>(
                 ApplicationShellEffect.NavigateToGuidedSession("shoulder-mobility"),
