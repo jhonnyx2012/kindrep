@@ -164,11 +164,11 @@ data class PlayerAdaptiveMetrics(
                 upNextSetupLineHeight = lerpSp(22f, 32f, tabletProgress),
                 upNextButtonHeight = lerpDp(48.dp, 58.dp, tabletProgress),
                 upNextButtonFontSize = lerpSp(16f, 19f, tabletProgress),
-                bottomStripRingSize = lerpDp(54.dp, 76.dp, tabletProgress),
+                bottomStripRingSize = lerpDp(60.dp, 84.dp, tabletProgress),
                 bottomStripRingFontSize = lerpSp(16f, 22f, tabletProgress),
                 bottomStripTitleFontSize = lerpSp(19f, 28f, tabletProgress),
                 bottomStripSubtitleFontSize = lerpSp(14.5f, 20f, tabletProgress),
-                bottomStripButtonHeight = lerpDp(46.dp, 56.dp, tabletProgress),
+                bottomStripButtonHeight = lerpDp(48.dp, 58.dp, tabletProgress),
                 bottomStripButtonFontSize = lerpSp(15f, 19f, tabletProgress),
                 infoSheetMaxWidth = lerpDp(440.dp, 600.dp, tabletProgress),
                 // Outer Info overlay already applies 14.dp vertical padding; add just enough top

@@ -1,6 +1,9 @@
 package com.jhonnyb.kindrep.ui.components
 
-import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -25,17 +28,21 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
 import com.jhonnyb.kindrep.domain.model.ExerciseSide
 import com.jhonnyb.kindrep.domain.model.RoutineOverview
 import com.jhonnyb.kindrep.generated.resources.Res
@@ -189,11 +196,42 @@ private fun PlayerTransitionBottomStrip(
     actions: @Composable RowScope.() -> Unit,
 ) {
     val palette = LocalKindrepPalette.current
+    val isFinalThreeSeconds = remainingSeconds in 1..3
+    val ringColor by animateColorAsState(
+        targetValue = if (isFinalThreeSeconds) palette.secondary else accentColor,
+        animationSpec = tween(260),
+        label = "TransitionStripRingColor",
+    )
     val animatedProgress by animateFloatAsState(
         targetValue = progressFraction,
-        animationSpec = tween(420, easing = LinearOutSlowInEasing),
+        animationSpec = tween(durationMillis = 960, easing = LinearEasing),
         label = "TransitionStripRingProgress",
     )
+    val beatPulseAnimatable = remember { Animatable(1f) }
+    val beatPopAnimatable = remember { Animatable(1f) }
+    LaunchedEffect(remainingSeconds) {
+        if (remainingSeconds in 1..3) {
+            beatPulseAnimatable.snapTo(0f)
+            beatPopAnimatable.snapTo(1.10f)
+            launch {
+                beatPulseAnimatable.animateTo(
+                    targetValue = 1f,
+                    animationSpec = tween(durationMillis = 880, easing = FastOutSlowInEasing),
+                )
+            }
+            beatPopAnimatable.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(durationMillis = 360, easing = FastOutSlowInEasing),
+            )
+        } else {
+            beatPulseAnimatable.snapTo(1f)
+            beatPopAnimatable.snapTo(1f)
+        }
+    }
+
+    val cardHorizontalPadding = (22f + 8f * adaptiveMetrics.tabletProgress).dp
+    val cardVerticalPadding = (16f + 6f * adaptiveMetrics.tabletProgress).dp
+    val contentSpacing = (18f + 6f * adaptiveMetrics.tabletProgress).dp
 
     Row(
         modifier = modifier
@@ -202,23 +240,47 @@ private fun PlayerTransitionBottomStrip(
                 horizontal = adaptiveMetrics.horizontalPadding,
                 vertical = adaptiveMetrics.bottomHudPadding,
             )
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(18.dp))
             .background(palette.canvas)
-            .border(1.dp, palette.border, RoundedCornerShape(16.dp))
-            .padding(horizontal = 20.dp, vertical = 14.dp),
+            .border(1.dp, palette.border, RoundedCornerShape(18.dp))
+            .padding(horizontal = cardHorizontalPadding, vertical = cardVerticalPadding),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(contentSpacing),
     ) {
         Row(
             modifier = Modifier.weight(1f),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(contentSpacing),
         ) {
             Box(
-                modifier = Modifier.size(adaptiveMetrics.bottomStripRingSize),
+                modifier = Modifier
+                    .padding(horizontal = 4.dp, vertical = 2.dp)
+                    .size(adaptiveMetrics.bottomStripRingSize)
+                    .graphicsLayer {
+                        val scale = beatPopAnimatable.value
+                        scaleX = scale
+                        scaleY = scale
+                    },
                 contentAlignment = Alignment.Center,
             ) {
-                Canvas(modifier = Modifier.fillMaxSize()) {
+                if (isFinalThreeSeconds) {
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        val pulseProgress = beatPulseAnimatable.value
+                        if (pulseProgress < 0.99f) {
+                            val baseRadius = size.minDimension / 2f
+                            val pulseRadius = baseRadius + 9.dp.toPx() * pulseProgress
+                            drawCircle(
+                                color = palette.secondary.copy(alpha = 0.34f * (1f - pulseProgress)),
+                                radius = pulseRadius,
+                            )
+                        }
+                    }
+                }
+                Canvas(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(5.dp),
+                ) {
                     drawArc(
                         color = palette.matFill,
                         startAngle = 0f,
@@ -227,7 +289,7 @@ private fun PlayerTransitionBottomStrip(
                         style = TransitionStripRingStroke,
                     )
                     drawArc(
-                        color = accentColor,
+                        color = ringColor,
                         startAngle = -90f,
                         sweepAngle = 360f * (1f - animatedProgress),
                         useCenter = false,
@@ -235,19 +297,27 @@ private fun PlayerTransitionBottomStrip(
                     )
                 }
                 Text(
-                    text = stringResource(Res.string.player_break_seconds_format, remainingSeconds),
+                    text = if (isFinalThreeSeconds) {
+                        remainingSeconds.toString()
+                    } else {
+                        stringResource(Res.string.player_break_seconds_format, remainingSeconds)
+                    },
                     style = MaterialTheme.typography.titleMedium.copy(
-                        fontSize = adaptiveMetrics.bottomStripRingFontSize,
+                        fontSize = if (isFinalThreeSeconds) {
+                            adaptiveMetrics.bottomStripRingFontSize * 1.2f
+                        } else {
+                            adaptiveMetrics.bottomStripRingFontSize
+                        },
                         fontWeight = FontWeight.Bold,
                         fontFeatureSettings = "tnum",
                     ),
-                    color = accentColor,
+                    color = ringColor,
                 )
             }
 
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(3.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Text(
                     text = title,
@@ -278,7 +348,7 @@ private fun PlayerTransitionBottomStrip(
 
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
             content = actions,
         )
     }

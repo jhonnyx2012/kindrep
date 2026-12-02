@@ -323,12 +323,12 @@ fun GuidedSessionPlayerScreen(
 
             AnimatedVisibility(
                 visible = state.isBetweenSetsRest,
-                enter = fadeIn(tween(380, easing = FastOutSlowInEasing)) +
-                    slideInVertically(spring(dampingRatio = 0.78f, stiffness = 115f)) { it } +
-                    scaleIn(spring(dampingRatio = 0.80f, stiffness = 115f), initialScale = 0.94f),
-                exit = fadeOut(tween(320, easing = FastOutSlowInEasing)) +
-                    slideOutVertically(tween(380, easing = FastOutSlowInEasing)) { it } +
-                    scaleOut(tween(340, easing = FastOutSlowInEasing), targetScale = 0.95f),
+                enter = fadeIn(tween(520, easing = FastOutSlowInEasing)) +
+                    slideInVertically(spring(dampingRatio = 0.84f, stiffness = 75f)) { it } +
+                    scaleIn(spring(dampingRatio = 0.84f, stiffness = 75f), initialScale = 0.94f),
+                exit = fadeOut(tween(460, easing = FastOutSlowInEasing)) +
+                    slideOutVertically(tween(520, easing = FastOutSlowInEasing)) { it } +
+                    scaleOut(tween(460, easing = FastOutSlowInEasing), targetScale = 0.95f),
                 modifier = Modifier.align(Alignment.BottomCenter),
             ) {
                 BetweenSetsRestBottomStrip(
@@ -357,12 +357,12 @@ fun GuidedSessionPlayerScreen(
 
             AnimatedVisibility(
                 visible = state.mode == GuidedPlayerMode.SWITCH_SIDES,
-                enter = fadeIn(tween(380, easing = FastOutSlowInEasing)) +
-                    slideInVertically(spring(dampingRatio = 0.78f, stiffness = 115f)) { it } +
-                    scaleIn(spring(dampingRatio = 0.80f, stiffness = 115f), initialScale = 0.94f),
-                exit = fadeOut(tween(320, easing = FastOutSlowInEasing)) +
-                    slideOutVertically(tween(380, easing = FastOutSlowInEasing)) { it } +
-                    scaleOut(tween(340, easing = FastOutSlowInEasing), targetScale = 0.95f),
+                enter = fadeIn(tween(520, easing = FastOutSlowInEasing)) +
+                    slideInVertically(spring(dampingRatio = 0.84f, stiffness = 75f)) { it } +
+                    scaleIn(spring(dampingRatio = 0.84f, stiffness = 75f), initialScale = 0.94f),
+                exit = fadeOut(tween(460, easing = FastOutSlowInEasing)) +
+                    slideOutVertically(tween(520, easing = FastOutSlowInEasing)) { it } +
+                    scaleOut(tween(460, easing = FastOutSlowInEasing), targetScale = 0.95f),
                 modifier = Modifier.align(Alignment.BottomCenter),
             ) {
                 SwitchSidesBottomStrip(

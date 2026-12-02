@@ -3,13 +3,10 @@ package com.jhonnyb.kindrep.ui.components
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -34,10 +31,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -475,40 +474,49 @@ private fun ExerciseCountdownRing(
         label = "ExerciseRingDigitColor",
     )
 
-    val pulseProgressState: State<Float>? = if (isFinalThreeSeconds) {
-        val transition = rememberInfiniteTransition(label = "ExerciseRingFinishPulse")
-        transition.animateFloat(
-            initialValue = 0f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 1_000, easing = FastOutSlowInEasing),
-                repeatMode = RepeatMode.Restart,
-            ),
-            label = "ExerciseRingPulseProgress",
-        )
-    } else {
-        null
+    val beatPulseAnimatable = remember { Animatable(1f) }
+    val beatPopAnimatable = remember { Animatable(1f) }
+    LaunchedEffect(isFinalThreeSeconds, displayedSecond) {
+        if (isFinalThreeSeconds && displayedSecond in 1..3) {
+            beatPulseAnimatable.snapTo(0f)
+            beatPopAnimatable.snapTo(1.10f)
+            launch {
+                beatPulseAnimatable.animateTo(
+                    targetValue = 1f,
+                    animationSpec = tween(durationMillis = 880, easing = FastOutSlowInEasing),
+                )
+            }
+            beatPopAnimatable.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(durationMillis = 360, easing = FastOutSlowInEasing),
+            )
+        } else {
+            beatPulseAnimatable.snapTo(1f)
+            beatPopAnimatable.snapTo(1f)
+        }
     }
 
     Box(
         modifier = modifier
             .size(adaptiveMetrics.countdownRingSize)
             .graphicsLayer {
-                val scale = ringScaleState.value
+                val scale = ringScaleState.value * beatPopAnimatable.value
                 scaleX = scale
                 scaleY = scale
             },
         contentAlignment = Alignment.Center,
     ) {
-        if (pulseProgressState != null) {
+        if (isFinalThreeSeconds) {
             Canvas(modifier = Modifier.fillMaxSize()) {
-                val pulseProgress = pulseProgressState.value
-                val baseRadius = size.minDimension / 2f
-                val pulseRadius = baseRadius + 10.dp.toPx() * pulseProgress
-                drawCircle(
-                    color = palette.secondary.copy(alpha = 0.36f * (1f - pulseProgress)),
-                    radius = pulseRadius,
-                )
+                val pulseProgress = beatPulseAnimatable.value
+                if (pulseProgress < 0.99f) {
+                    val baseRadius = size.minDimension / 2f
+                    val pulseRadius = baseRadius + 10.dp.toPx() * pulseProgress
+                    drawCircle(
+                        color = palette.secondary.copy(alpha = 0.36f * (1f - pulseProgress)),
+                        radius = pulseRadius,
+                    )
+                }
             }
         }
         Box(

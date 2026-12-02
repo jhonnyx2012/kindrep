@@ -1,6 +1,9 @@
 package com.jhonnyb.kindrep.ui.components
 
-import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -26,15 +29,19 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
 import com.jhonnyb.kindrep.domain.model.RoutineOverview
 import com.jhonnyb.kindrep.generated.resources.Res
 import com.jhonnyb.kindrep.generated.resources.player_break_add_five_seconds
@@ -202,29 +209,83 @@ private fun BreakCountdownRing(
     adaptiveMetrics: PlayerAdaptiveMetrics,
 ) {
     val palette = LocalKindrepPalette.current
+    val isFinalThreeSeconds = remainingSeconds in 1..3
+    val ringColor by animateColorAsState(
+        targetValue = if (isFinalThreeSeconds) palette.secondary else palette.primary,
+        animationSpec = tween(260),
+        label = "BreakRingColor",
+    )
     val animatedProgress by animateFloatAsState(
         targetValue = progressFraction,
-        animationSpec = tween(420, easing = LinearOutSlowInEasing),
+        animationSpec = tween(durationMillis = 960, easing = LinearEasing),
         label = "BreakRingProgress",
     )
+    val beatPulseAnimatable = remember { Animatable(1f) }
+    val beatPopAnimatable = remember { Animatable(1f) }
+    LaunchedEffect(remainingSeconds) {
+        if (remainingSeconds in 1..3) {
+            beatPulseAnimatable.snapTo(0f)
+            beatPopAnimatable.snapTo(1.08f)
+            launch {
+                beatPulseAnimatable.animateTo(
+                    targetValue = 1f,
+                    animationSpec = tween(durationMillis = 880, easing = FastOutSlowInEasing),
+                )
+            }
+            beatPopAnimatable.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(durationMillis = 360, easing = FastOutSlowInEasing),
+            )
+        } else {
+            beatPulseAnimatable.snapTo(1f)
+            beatPopAnimatable.snapTo(1f)
+        }
+    }
 
     Box(
-        modifier = Modifier.size(adaptiveMetrics.upNextRingSize),
+        modifier = Modifier
+            .size(adaptiveMetrics.upNextRingSize)
+            .graphicsLayer {
+                val scale = beatPopAnimatable.value
+                scaleX = scale
+                scaleY = scale
+            },
         contentAlignment = Alignment.Center,
     ) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
+        if (isFinalThreeSeconds) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val pulseProgress = beatPulseAnimatable.value
+                if (pulseProgress < 0.99f) {
+                    val baseRadius = size.minDimension / 2f
+                    val pulseRadius = baseRadius + 10.dp.toPx() * pulseProgress
+                    drawCircle(
+                        color = palette.secondary.copy(alpha = 0.34f * (1f - pulseProgress)),
+                        radius = pulseRadius,
+                    )
+                }
+            }
+        }
+        Canvas(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(5.dp),
+        ) {
             drawArc(palette.matFill, 0f, 360f, false, style = UpNextBreakRingStroke)
-            drawArc(palette.primary, -90f, 360f * (1f - animatedProgress), false, style = UpNextBreakRingStroke)
+            drawArc(ringColor, -90f, 360f * (1f - animatedProgress), false, style = UpNextBreakRingStroke)
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
-                text = stringResource(Res.string.player_break_seconds_format, remainingSeconds),
+                text = if (isFinalThreeSeconds) {
+                    remainingSeconds.toString()
+                } else {
+                    stringResource(Res.string.player_break_seconds_format, remainingSeconds)
+                },
                 style = MaterialTheme.typography.titleLarge.copy(
                     fontSize = adaptiveMetrics.upNextRingNumberFontSize,
                     fontWeight = FontWeight.Bold,
                     fontFeatureSettings = "tnum",
                 ),
-                color = palette.primary,
+                color = ringColor,
             )
             Text(
                 text = stringResource(Res.string.player_break_label),
