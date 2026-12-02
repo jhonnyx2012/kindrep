@@ -91,6 +91,7 @@ internal val floorExerciseSpecs: List<ExerciseAnimationSpec> = listOf(
             nearWrist = JointPoint(266f, 98f),
             farKnee = JointPoint(90f, 103f),
             farAnkle = JointPoint(54f, 101f),
+            farFoot = JointPoint(43.5f, 100.5f),
         ),
         activeBodyParts = setOf(
             ExerciseBodyPart.NEAR_ARM,
@@ -130,6 +131,8 @@ internal val floorExerciseSpecs: List<ExerciseAnimationSpec> = listOf(
             nearAnkle = JointPoint(112f, 108f),
             farKnee = JointPoint(144f, 106f),
             farAnkle = JointPoint(108f, 106f),
+            nearFoot = JointPoint(110f, 97.5f),
+            farFoot = JointPoint(106f, 95.5f),
         ),
         peakPose = supineBasePose.copy(
             nearElbow = JointPoint(236f, 140f),
@@ -140,6 +143,8 @@ internal val floorExerciseSpecs: List<ExerciseAnimationSpec> = listOf(
             nearAnkle = JointPoint(112f, 108f),
             farKnee = JointPoint(110f, 138f),
             farAnkle = JointPoint(74f, 136f),
+            nearFoot = JointPoint(110f, 97.5f),
+            farFoot = JointPoint(72f, 125.5f),
         ),
         activeBodyParts = setOf(
             ExerciseBodyPart.SPINE,
@@ -195,6 +200,7 @@ internal val floorExerciseSpecs: List<ExerciseAnimationSpec> = listOf(
             nearWrist = JointPoint(168f, 114f),
             nearKnee = JointPoint(168f, 108f),
             nearAnkle = JointPoint(132f, 124f),
+            nearFoot = JointPoint(124f, 117f),
         ),
         activeBodyParts = setOf(
             ExerciseBodyPart.NEAR_THIGH,
@@ -211,10 +217,12 @@ internal val floorExerciseSpecs: List<ExerciseAnimationSpec> = listOf(
         restPose = supineBasePose.copy(
             nearKnee = JointPoint(104f, 150f),
             nearAnkle = JointPoint(60f, 152f),
+            nearFoot = JointPoint(57f, 142f),
         ),
         peakPose = supineBasePose.copy(
             nearKnee = JointPoint(114f, 114f),
             nearAnkle = JointPoint(92f, 152f),
+            nearFoot = JointPoint(89f, 142f),
         ),
         activeBodyParts = setOf(ExerciseBodyPart.NEAR_THIGH, ExerciseBodyPart.NEAR_SHIN),
     ),
@@ -227,10 +235,12 @@ internal val floorExerciseSpecs: List<ExerciseAnimationSpec> = listOf(
         restPose = supineBasePose.copy(
             nearKnee = JointPoint(104f, 150f),
             nearAnkle = JointPoint(60f, 152f),
+            nearFoot = JointPoint(58f, 141.5f),
         ),
         peakPose = supineBasePose.copy(
             nearKnee = JointPoint(117f, 117f),
             nearAnkle = JointPoint(86f, 86f),
+            nearFoot = JointPoint(92f, 77.5f),
         ),
         activeBodyParts = setOf(ExerciseBodyPart.NEAR_THIGH, ExerciseBodyPart.NEAR_SHIN),
     ),

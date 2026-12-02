@@ -26,10 +26,21 @@ Kindrep renders every exercise natively in `commonMain` via a **14-joint `BodyPo
 * **Reuse base postures** in `FloorExerciseChoreographies.kt` (`quadrupedBasePose`, `supineBasePose`, `clamshellRestPose`) via `.copy(...)` whenever possible so the figure reads as the exact same human body across exercises.
 * Keep limb proportions consistent:
   * Head radius: `11.5f` (drawn automatically)
-  * Foot (`ankle` → `foot`): **Balanced `10.5f`** (`BodyPose.DEFAULT_FOOT_LENGTH`, drawn as a seamless slim flat-sole anatomical taper — thinner than the shin, zero ankle seam). Always orient toes intentionally: pointing **upward** for heel-dig bridges (*Hamstring Bridge*), **planted flat** while heel pivots up for calf/soleus raises, and pointing **forward** in the direction the figure faces.
   * Thigh: `~36–46` units · Shin: `~34–46` units
   * Upper arm: `~24–34` units · Forearm: `~24–34` units
   * Torso (`hip` ↔ `shoulder`): `~52–74` units (curved via quadratic `spineControl`)
+
+### A2. Foot Positioning & Kinematics Rules (Critical — Always Author Explicitly)
+`BodyPose` has **14 `JointPoint`s** (`head`, `shoulder`, `spineControl`, `hip`, `nearElbow`, `nearWrist`, `farElbow`, `farWrist`, `nearKnee`, `nearAnkle`, `farKnee`, `farAnkle`, `nearFoot`, `farFoot`). Because `drawBalancedAnatomicalFoot` draws a slim anatomical taper from `ankle → foot` (target length `BodyPose.DEFAULT_FOOT_LENGTH = 10.5f`, clamped at `13.5f`), sloppy foot coordinates immediately look broken:
+* **Never leave stale feet when using `.copy(...)`:** Whenever `restPose` or `peakPose` copies `quadrupedBasePose` or `supineBasePose` and moves `nearAnkle` or `farAnkle`, you **MUST** also update `nearFoot` / `farFoot`. Otherwise `ExercisePoseEvaluator.interpolateFoot` sees `distance(startFoot, endFoot) < 3f`, treats the foot as planted on the mat, and hooks it backward toward the floor while the ankle lifts.
+* **Never rely on default feet for right-facing figures:** `BodyPose` defaults `nearFoot`/`farFoot` to `ankle.x - 10.5f, ankle.y + 1.5f` (pointing **left**). Always pass explicit `nearFoot` and `farFoot` for every right-facing standing, seated, or half-kneeling exercise so toes point forward (`+10.5f`), not backward.
+* **Preserve natural shin-relative ankle angles throughout motion:**
+  * **Flat planted feet (standing, seated, bridges):** Point toes forward in the direction the figure faces (`y = 155.5f` near, `154.5f` far on the mat).
+  * **Quadruped / kneeling rear leg (*Bird Dog*, *Cat-Cow*, *Child's Pose*, *Half-Kneeling Hip Flexor*):** Extend toes straight back in line with the shin. When a quadruped leg lifts straight back (*Bird Dog*), keep the foot inline with the extended leg—do **not** hook it downward.
+  * **Supine tabletop, heel slides, straight-leg raises & heel-dig bridges (*Dead Bug*, *Heel Slides*, *Straight Leg Raise*, *Hamstring Bridge*):** Point toes gently upward (neutral/dorsiflexed ~90° from the shin) and keep that shin-relative angle as the leg slides or raises.
+  * **Swinging seated shins (*Seated Knee Extension*):** Rotate the foot with the shin (~90° neutral angle) so toes point forward at rest and upward when the knee locks out.
+  * **Heel raises (*Standing Calf Raise*, *Soleus Heel Raise*):** Keep `nearFoot`/`farFoot` identical in `restPose` and `peakPose` while the ankle pivots upward.
+* **Mechanical Invariant:** Every exercise must keep `distance(ankle, foot)` within `6.5f..13.5f` at `restPose`, `peakPose`, and every mid-cycle frame (enforced by `ExerciseChoreographyCatalogTest.allCatalogExercisesMaintainAnatomicalFootLengthsThroughoutMotion`).
 
 ### B. Unified Scale Groups (Critical for Professional Consistency)
 * Choose **`ExerciseScaleGroup.FLOOR`** for all mat-based exercises (quadruped, supine, prone, kneeling, side-lying).
