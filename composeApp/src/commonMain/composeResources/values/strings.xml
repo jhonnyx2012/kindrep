@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Kindrep</string>
+    <string name="app_name">Recoveroo</string>
 
     <!-- Bottom Navigation -->
     <string name="navigation_today">Today</string>
@@ -7,10 +7,10 @@
     <string name="navigation_progress">Progress</string>
 
     <!-- Welcome & Safety Onboarding -->
-    <string name="welcome_title">Welcome to Kindrep</string>
+    <string name="welcome_title">Welcome to Recoveroo</string>
     <string name="welcome_subtitle">Your calm companion for staying consistent with the recovery plan your practitioner prescribed.</string>
     <string name="welcome_disclaimer_heading">BEFORE YOU START</string>
-    <string name="welcome_disclaimer_point_no_prescription">• Kindrep doesn't prescribe exercises or replace your practitioner.</string>
+    <string name="welcome_disclaimer_point_no_prescription">• Recoveroo doesn't prescribe exercises or replace your practitioner.</string>
     <string name="welcome_disclaimer_point_clinician_plan">• Add only the plan your physiotherapist, chiropractor, or clinician gave you.</string>
     <string name="welcome_disclaimer_point_stop_on_pain">• Stop right away if you feel sharp or worsening pain.</string>
     <string name="welcome_accept_button">I Understand · Build My Routine</string>
@@ -41,8 +41,8 @@
     <string name="weekday_sunday_short">S</string>
 
     <!-- Safety & About Dialog -->
-    <string name="safety_dialog_title">Safety &amp; About Kindrep</string>
-    <string name="safety_dialog_point_no_prescription">• Kindrep doesn't prescribe exercises or replace a licensed physiotherapist, chiropractor, osteopath, or clinician.</string>
+    <string name="safety_dialog_title">Safety &amp; About Recoveroo</string>
+    <string name="safety_dialog_point_no_prescription">• Recoveroo doesn't prescribe exercises or replace a licensed physiotherapist, chiropractor, osteopath, or clinician.</string>
     <string name="safety_dialog_point_follow_plan">• Follow only the exercises, sets, and holds recommended for your recovery.</string>
     <string name="safety_dialog_point_stop_on_pain">• Stop immediately if you experience sharp, radiating, or worsening pain.</string>
     <string name="safety_dialog_confirm">Got it</string>

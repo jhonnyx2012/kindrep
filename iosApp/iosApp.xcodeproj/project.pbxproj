@@ -13,7 +13,7 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
-		B9DA97AC2DC1472C00A4DA20 /* Kindrep.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Kindrep.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		B9DA97AC2DC1472C00A4DA20 /* Recoveroo.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Recoveroo.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		B9DA97AF2DC1472C00A4DA20 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
 		B9DA97B12DC1472C00A4DA20 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		B9DA97B62DC1472C00A4DA20 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
@@ -44,7 +44,7 @@
 		B9DA97AD2DC1472C00A4DA20 /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				B9DA97AC2DC1472C00A4DA20 /* Kindrep.app */,
+				B9DA97AC2DC1472C00A4DA20 /* Recoveroo.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -86,7 +86,7 @@
 			);
 			name = iosApp;
 			productName = iosApp;
-			productReference = B9DA97AC2DC1472C00A4DA20 /* Kindrep.app */;
+			productReference = B9DA97AC2DC1472C00A4DA20 /* Recoveroo.app */;
 			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */

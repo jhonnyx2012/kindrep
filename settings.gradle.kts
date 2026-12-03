@@ -1,4 +1,4 @@
-rootProject.name = "Kindrep"
+rootProject.name = "Recoveroo"
 enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")
 
 pluginManagement {

@@ -1,8 +1,8 @@
-# Kindrep
+# Recoveroo
 
-**Kindrep** (`com.jhonnyb.kindrep`) is a calm, local-first, cross-platform (**Android & iOS**) guided recovery exercise player for any practitioner-prescribed plan (physiotherapy, chiropractic, osteopathy, athletic therapy, sports rehabilitation, kinesiology) — built with **Kotlin Multiplatform** and **Compose Multiplatform**.
+**Recoveroo** (`com.jhonnyb.recoveroo`) is a calm, local-first, cross-platform (**Android & iOS**) guided recovery exercise player for any practitioner-prescribed plan (physiotherapy, chiropractic, osteopathy, athletic therapy, sports rehabilitation, kinesiology) — built with **Kotlin Multiplatform** and **Compose Multiplatform**.
 
-> **Important:** Kindrep is a habit and guided-playback companion for plans prescribed by a licensed healthcare practitioner. It does **not** diagnose injuries or prescribe medical exercises.
+> **Important:** Recoveroo is a habit and guided-playback companion for plans prescribed by a licensed healthcare practitioner. It does **not** diagnose injuries or prescribe medical exercises.
 
 ---
 
@@ -19,7 +19,7 @@
 - `domain/` — Pure Kotlin Multiplatform domain models, repository interfaces, use cases, and service contracts
 - `data/` — Kotlin Multiplatform repository implementations and local persistence
 - `composeApp/` — Shared Compose Multiplatform UI, Model-View-Intent ViewModels, navigation, Koin dependency injection, and `expect`/`actual` bridges
-- `androidApp/` — Android application entry point (`com.jhonnyb.kindrep`) and adaptive launcher icons
+- `androidApp/` — Android application entry point (`com.jhonnyb.recoveroo`) and adaptive launcher icons
 - `iosApp/` — Xcode project wrapping the shared `ComposeApp` framework for iOS
 - `AGENTS.md` & `.agents/` — Everlasting agent engineering constitution, scoped rules, and project synchronization skills
 

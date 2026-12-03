@@ -2,21 +2,21 @@
 name: create-exercise
 description: >-
   End-to-end guide for designing, rigging, localizing, and testing new pure-Compose
-  14-joint exercises in Kindrep. Use whenever adding a new exercise to the catalog,
+  14-joint exercises in Recoveroo. Use whenever adding a new exercise to the catalog,
   authoring BodyPose keyframes, selecting scale groups, props, or bilateral modes,
   or refining exercise animation readability and copy.
 ---
 
-# Create Exercise — Kindrep Pure-Compose Authoring Skill
+# Create Exercise — Recoveroo Pure-Compose Authoring Skill
 
-Kindrep renders every exercise natively in `commonMain` via a **14-joint `BodyPose` kinematic engine** (`ExercisePoseEvaluator` — 12 core joints + `nearFoot` / `farFoot`) and a single zero-allocation Compose `Canvas` stage (`ExerciseAnimationStage` + `ExerciseStageDrawHelpers`). Follow this guide whenever adding or refining an exercise so it looks anatomically natural, matches Kindrep's calm clinical aesthetic, and compiles cleanly on Android and Apple Silicon iOS.
+Recoveroo renders every exercise natively in `commonMain` via a **14-joint `BodyPose` kinematic engine** (`ExercisePoseEvaluator` — 12 core joints + `nearFoot` / `farFoot`) and a single zero-allocation Compose `Canvas` stage (`ExerciseAnimationStage` + `ExerciseStageDrawHelpers`). Follow this guide whenever adding or refining an exercise so it looks anatomically natural, matches Recoveroo's calm clinical aesthetic, and compiles cleanly on Android and Apple Silicon iOS.
 
 ---
 
 ## 1. Visual & Anatomical Design Rules
 
 ### A. Coordinate Space, Grounding & Proportions
-* Author poses in Kindrep's **isotropic `320 × 200` logical stage** with the floor mat baseline at **`y = 158f`** (`ExercisePoseEvaluator.FLOOR_MAT_BASELINE_Y`, top surface at `y = 158.25f`).
+* Author poses in Recoveroo's **isotropic `320 × 200` logical stage** with the floor mat baseline at **`y = 158f`** (`ExercisePoseEvaluator.FLOOR_MAT_BASELINE_Y`, top surface at `y = 158.25f`).
 * **Strict Mat-Surface Grounding (Never Clip Below or Float Above the Mat):**
   * **Head resting flat on mat:** `head.y = 146.5f` (`158.25 - 11.5`)
   * **Torso (`shoulder`, `spineControl`, `hip`) resting flat on mat:** `y = 150.5f` (`158.25 - 7.25`)
@@ -87,7 +87,7 @@ Kindrep renders every exercise natively in `commonMain` via a **14-joint `BodyPo
 
 1. **Prototype Complex Postures First (Optional but Recommended):** For unfamiliar 3D angles, side-lying postures, or new props, prototype the `restPose` → `peakPose` motion first (e.g., in an inline HTML canvas widget or by previewing `ExerciseAnimationStage`) before finalizing coordinates.
 2. **Add Animation Spec:**
-   * Add a `const val` key in `ExerciseMediaKeys` inside `composeApp/src/commonMain/kotlin/com/jhonnyb/kindrep/ui/animation/ExerciseChoreographyCatalog.kt`.
+   * Add a `const val` key in `ExerciseMediaKeys` inside `composeApp/src/commonMain/kotlin/com/jhonnyb/recoveroo/ui/animation/ExerciseChoreographyCatalog.kt`.
    * Add the `ExerciseAnimationSpec` entry to `ExerciseChoreographyCatalog.allSpecs`.
    * If adding to the sample session, add a `GuidedExerciseItem` in `sampleLowerBackSessionExercises()`.
 3. **Add Localized Strings (7 Resources):**
@@ -100,7 +100,7 @@ Kindrep renders every exercise natively in `commonMain` via a **14-joint `BodyPo
      * `exercise_<key>_phase_hold`
      * `exercise_<key>_phase_return`
 4. **Map Copy Resources:**
-   * Register the `ExerciseCopyResources` entry in `composeApp/src/commonMain/kotlin/com/jhonnyb/kindrep/ui/animation/ExerciseCopyCatalog.kt`.
+   * Register the `ExerciseCopyResources` entry in `composeApp/src/commonMain/kotlin/com/jhonnyb/recoveroo/ui/animation/ExerciseCopyCatalog.kt`.
 5. **Add / Update Unit Tests:**
    * Verify the new `mediaKey` resolves in `ExerciseChoreographyCatalogTest.kt` (both `ExerciseChoreographyCatalog.resolveSpec` and `ExerciseCopyCatalog.resolve`).
    * If adding a new kinematic rule or prop, add behavior tests in `ExercisePoseEvaluatorTest.kt`.

@@ -1,0 +1,75 @@
+package com.jhonnyb.recoveroo.data.local.dao
+
+import androidx.room3.Dao
+import androidx.room3.Insert
+import androidx.room3.OnConflictStrategy
+import androidx.room3.Query
+import androidx.room3.Transaction
+import com.jhonnyb.recoveroo.data.local.entity.SessionExerciseLogEntity
+import com.jhonnyb.recoveroo.data.local.entity.SessionLogEntity
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface SessionLogDao {
+
+    @Query(
+        """
+        SELECT * FROM session_logs
+        ORDER BY completedAtEpochMilliseconds DESC
+        LIMIT :limit
+        """,
+    )
+    fun getRecentSessionsFlow(limit: Int): Flow<List<SessionLogEntity>>
+
+    @Query(
+        """
+        SELECT * FROM session_logs
+        WHERE routineId = :routineId
+        ORDER BY completedAtEpochMilliseconds DESC
+        """,
+    )
+    fun getSessionsForRoutineFlow(routineId: String): Flow<List<SessionLogEntity>>
+
+    @Query(
+        """
+        SELECT * FROM session_logs
+        WHERE completedAtEpochMilliseconds >= :startEpochMilliseconds
+        ORDER BY completedAtEpochMilliseconds DESC
+        """,
+    )
+    fun getSessionsSinceFlow(startEpochMilliseconds: Long): Flow<List<SessionLogEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertSessionLog(sessionLog: SessionLogEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertSessionExerciseLogs(exerciseLogs: List<SessionExerciseLogEntity>)
+
+    @Transaction
+    suspend fun insertSessionWithExercises(
+        sessionLog: SessionLogEntity,
+        exerciseLogs: List<SessionExerciseLogEntity>,
+    ) {
+        insertSessionLog(sessionLog)
+        if (exerciseLogs.isNotEmpty()) {
+            insertSessionExerciseLogs(exerciseLogs)
+        }
+    }
+
+    @Query(
+        """
+        UPDATE session_logs
+        SET painScore = :painScore, feelingTag = :feelingTag, notes = :notes
+        WHERE id = :sessionLogId
+        """,
+    )
+    suspend fun updateCheckIn(
+        sessionLogId: String,
+        painScore: Int?,
+        feelingTag: String?,
+        notes: String?,
+    )
+
+    @Query("SELECT * FROM session_exercise_logs WHERE sessionLogId = :sessionLogId")
+    suspend fun getExerciseLogsForSession(sessionLogId: String): List<SessionExerciseLogEntity>
+}

@@ -2,12 +2,12 @@
 name: implement-ticket
 description: >-
   End-to-end workflow for planning, incrementally implementing, verifying, shipping,
-  and syncing a Kindrep roadmap ticket (Trello card) across Android and Apple Silicon iOS.
+  and syncing a Recoveroo roadmap ticket (Trello card) across Android and Apple Silicon iOS.
   Use whenever the user asks to start, plan, or implement a roadmap ticket or sprint card
   (e.g., "let's start working on W2", "pick up the next card", "implement this ticket").
 ---
 
-# Kindrep Ticket Delivery Workflow
+# Recoveroo Ticket Delivery Workflow
 
 Use this procedure to take a roadmap ticket from Trello card to verified cross-platform commit and updated board without cutting corners or overwhelming a single diff.
 

@@ -1,7 +1,7 @@
-# Kindrep — Product & Multi-Module System Architecture
+# Recoveroo — Product & Multi-Module System Architecture
 
 > [!IMPORTANT]
-> **Kindrep** (`com.jhonnyb.kindrep`) is a calm, local-first, cross-platform (**Android & iOS**) guided recovery exercise player for **any practitioner-prescribed plan** (physiotherapy, chiropractic, osteopathy, athletic therapy, sports rehabilitation, kinesiology) — built with **Kotlin Multiplatform** and **Compose Multiplatform**.
+> **Recoveroo** (`com.jhonnyb.recoveroo`) is a calm, local-first, cross-platform (**Android & iOS**) guided recovery exercise player for **any practitioner-prescribed plan** (physiotherapy, chiropractic, osteopathy, athletic therapy, sports rehabilitation, kinesiology) — built with **Kotlin Multiplatform** and **Compose Multiplatform**.
 
 ---
 
@@ -14,7 +14,7 @@
 - **Simplicity by Default, Editable When Needed:** Curated exercises ship with sensible defaults (`defaultMode`, `defaultRepetitions`, `defaultSets`, `defaultHoldSeconds`, `defaultRepetitionPaceSeconds`). Adding an exercise takes a single tap; selecting an exercise customizes repetitions, sets, hold duration, or practitioner notes.
 - **Hands-Free Automatic Pacing:** Repetition-based exercises pace smoothly alongside the looping video and advance automatically into the break when finished, while always allowing manual **Pause**, **Previous**, or **Next**.
 - **Bilateral (`isBilateral`) Exercises:** Automatically run **Left Side → 3-second "Switch sides" transition → Right Side**.
-- **Non-Prescription Safety Model:** Kindrep never prescribes exercises or diagnoses injuries. First-launch onboarding (`00 · Welcome`), the persistent information dialog on `Today`, library picker reminders, and high-pain (`4–5`) check-in banners remind users to follow their clinician's plan and stop on sharp or worsening pain.
+- **Non-Prescription Safety Model:** Recoveroo never prescribes exercises or diagnoses injuries. First-launch onboarding (`00 · Welcome`), the persistent information dialog on `Today`, library picker reminders, and high-pain (`4–5`) check-in banners remind users to follow their clinician's plan and stop on sharp or worsening pain.
 
 ---
 
@@ -63,7 +63,7 @@ flowchart LR
 - **`:domain`** — Pure Kotlin deeply-immutable models (`RoutineOverview`, `ExerciseSummary`), repository contracts (`OnboardingPreferencesRepository`), use cases, and service contracts (`AudioCueService`, `MediaAssetLocator`). Stabilized across modules via `compose_stability.conf`.
 - **`:data`** — Repository implementations backed by local storage (Room, DataStore Preferences, bundled JSON catalog).
 - **`:composeApp`** — Hosts `presentation/` (`State` + `Intent` + `Effect` contracts and `ViewModel`s), `navigation/`, `platform/` (`expect`/`actual` native bridges), `dependencyinjection/` (Koin modules), and decomposed `ui/` (`theme/`, `components/`, `dialogs/`, `screens/`).
-- **`:androidApp` & `iosApp/`** — Thin native application shells hosting `KindrepRoot`.
+- **`:androidApp` & `iosApp/`** — Thin native application shells hosting `RecoverooRoot`.
 
 ---
 

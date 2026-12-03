@@ -6,29 +6,18 @@
     android:viewportHeight="100">
     <!-- Adaptive icon safe zone centered inside 100x100 -->
     <group
-        android:scaleX="0.62"
-        android:scaleY="0.62"
-        android:translateX="19"
-        android:translateY="20">
-        <!-- Asymmetric warm terracotta ear -->
+        android:scaleX="0.66"
+        android:scaleY="0.66"
+        android:translateX="14"
+        android:translateY="17.5">
+        <!-- Cream ribbon R -->
         <path
-            android:fillColor="#00000000"
-            android:pathData="M65,42 C70,28 79,23 82,27 C85,31 78,41 70,46"
-            android:strokeWidth="6"
-            android:strokeColor="#E3A77D"
-            android:strokeLineCap="round"
-            android:strokeLineJoin="round" />
-        <!-- 2B Seated Forward-Bend Hare continuous stroke -->
+            android:fillColor="#F5F7F6"
+            android:fillType="evenOdd"
+            android:pathData="M27,80 L27,28 C27,21 32,18 39,18 L54,18 C68,18 76,26 76,38 C76,48 69,55 58,57 L75,80 L60,80 L45,58 L38,58 L38,80 Z M38,30 L38,47 L53,47 C60,47 64,43 64,38 C64,33 60,30 53,30 Z" />
+        <!-- Peach upward sweep -->
         <path
-            android:fillColor="#00000000"
-            android:pathData="M74,71 H33 C22,71 22,50 38,44 C48,40 55,43 59,44 C56,31 53,20 59,19 C64,18 67,31 65,44 C73,45 79,51 78,58 C77,63 71,64 66,64"
-            android:strokeWidth="6.4"
-            android:strokeColor="#F7F5F0"
-            android:strokeLineCap="round"
-            android:strokeLineJoin="round" />
-        <!-- Delicate terracotta tail dot -->
-        <path
-            android:fillColor="#E3A77D"
-            android:pathData="M20,66m-5.5,0a5.5,5.5 0,1 1,11 0a5.5,5.5 0,1 1,-11 0" />
+            android:fillColor="#EEA487"
+            android:pathData="M27,80 L27,65 C27,54 35,48 48,48 C60,48 73,43 84,31 C76,47 64,56 48,56 C41,56 38,60 38,67 L38,80 Z" />
     </group>
 </vector>

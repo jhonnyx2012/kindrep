@@ -68,7 +68,7 @@ abstract class VerifyDomainImmutabilityTask : DefaultTask() {
 val verifyDomainImmutability = tasks.register<VerifyDomainImmutabilityTask>("verifyDomainImmutability") {
     group = "verification"
     description = "Verifies that :domain models remain deeply immutable for Compose cross-module stability."
-    modelRoot.set(layout.projectDirectory.dir("src/commonMain/kotlin/com/jhonnyb/kindrep/domain/model"))
+    modelRoot.set(layout.projectDirectory.dir("src/commonMain/kotlin/com/jhonnyb/recoveroo/domain/model"))
 }
 
 tasks.named("check") {

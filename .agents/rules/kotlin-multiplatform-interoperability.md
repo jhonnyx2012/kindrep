@@ -8,8 +8,8 @@ description: "Multi-module Kotlin Multiplatform Gradle setup, Compose compiler s
 
 ## 1. Multi-Module Gradle Setup (Android Gradle Plugin 9+)
 - **`:domain`:** Pure `org.jetbrains.kotlin.multiplatform` module (`jvm()`, `iosArm64()`, `iosSimulatorArm64()`). Keep free of Android and Compose plugins so domain tests execute instantaneously on `:domain:jvmTest`.
-- **`:data`:** Applies `org.jetbrains.kotlin.multiplatform` and `com.android.kotlin.multiplatform.library` (`namespace = "com.jhonnyb.kindrep.data"`), depending on `:domain`.
-- **`:composeApp`:** Applies `org.jetbrains.kotlin.multiplatform`, `com.android.kotlin.multiplatform.library` (`namespace = "com.jhonnyb.kindrep.shared"`), `composeMultiplatform`, `composeCompiler`, and `koinCompiler`. Attaches preview rendering via `"androidRuntimeClasspath"(libs.compose.ui.tooling)`.
+- **`:data`:** Applies `org.jetbrains.kotlin.multiplatform` and `com.android.kotlin.multiplatform.library` (`namespace = "com.jhonnyb.recoveroo.data"`), depending on `:domain`.
+- **`:composeApp`:** Applies `org.jetbrains.kotlin.multiplatform`, `com.android.kotlin.multiplatform.library` (`namespace = "com.jhonnyb.recoveroo.shared"`), `composeMultiplatform`, `composeCompiler`, and `koinCompiler`. Attaches preview rendering via `"androidRuntimeClasspath"(libs.compose.ui.tooling)`.
 - **`:androidApp`:** Applies `com.android.application` with built-in Kotlin support—**never** apply `org.jetbrains.kotlin.android`.
 - **Compose Cross-Module Stability:** Keep `composeCompiler { stabilityConfigurationFiles.add(rootProject.layout.projectDirectory.file("compose_stability.conf")) }` configured on Compose-enabled modules so deeply-immutable `:domain` models are treated as stable across module boundaries.
 - **Compiler Plugin & Apple Silicon Alignment:** Verify Kotlin compiler and iOS `.klib` ABI compatibility against [gradle/libs.versions.toml](../../gradle/libs.versions.toml) before adding compiler plugins (Room, Symbol Processing, Koin). Target `iosArm64()` and `iosSimulatorArm64()` only, keeping `EXCLUDED_ARCHS[sdk=iphonesimulator*]=x86_64` in [iosApp/Configuration/Config.xcconfig](../../iosApp/Configuration/Config.xcconfig).

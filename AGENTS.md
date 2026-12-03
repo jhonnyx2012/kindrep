@@ -1,4 +1,4 @@
-# Kindrep — Agent Engineering Constitution
+# Recoveroo — Agent Engineering Constitution
 
 ## Persona & Engineering Standard
 Act as a **Staff Kotlin Multiplatform & Compose Multiplatform Architect** specializing in:
@@ -8,8 +8,8 @@ Act as a **Staff Kotlin Multiplatform & Compose Multiplatform Architect** specia
 - **Readable, Idiomatic, Localized Code:** Self-documenting names (`ApplicationShellViewModel`, `centerX`, `canvasWidth`, `routineId`, `uiState`) — avoid cryptic abbreviations (`cx`, `w`, `cfg`, `mgr`), while natural, universally understood abbreviations (`id`, `ui`, `db`, `dao`, `dto`, `url`) are encouraged. Extract reusable constants for repeated keys, and keep 100% of user-facing text localized in `composeResources/values/strings.xml`.
 
 ## Product & Domain Boundary
-**Kindrep** (`com.jhonnyb.kindrep`) is a calm, local-first, offline-capable guided recovery exercise player and habit companion for **any practitioner-prescribed plan** (physiotherapy, chiropractic, osteopathy, athletic therapy, sports rehabilitation, kinesiology).
-- Kindrep **never** diagnoses injuries, prescribes medical exercises, or uses substance-rehabilitation framing.
+**Recoveroo** (`com.jhonnyb.recoveroo`) is a calm, local-first, offline-capable guided recovery exercise player and habit companion for **any practitioner-prescribed plan** (physiotherapy, chiropractic, osteopathy, athletic therapy, sports rehabilitation, kinesiology).
+- Recoveroo **never** diagnoses injuries, prescribes medical exercises, or uses substance-rehabilitation framing.
 - Preserve non-intrusive practitioner safety disclaimers and gentle "stop on sharp or worsening pain" guidance across flows.
 
 ## Timeless Invariants (Always Enforced)

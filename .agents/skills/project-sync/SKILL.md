@@ -1,12 +1,12 @@
 ---
 name: project-sync
 description: >-
-  Coordinates Kindrep's external project tools: syncing cards on the Trello roadmap board,
+  Coordinates Recoveroo's external project tools: syncing cards on the Trello roadmap board,
   inspecting or updating Penpot design boards, and verifying Android and macOS iOS builds on GitHub Actions.
   Use when reading or updating Trello tasks, working with Penpot designs, or checking remote builds.
 ---
 
-# Kindrep Project Synchronization (Trello, Penpot, GitHub Actions)
+# Recoveroo Project Synchronization (Trello, Penpot, GitHub Actions)
 
 Never hardcode ephemeral card statuses in repository files; always query live state from the tools below.
 
@@ -25,7 +25,7 @@ Never hardcode ephemeral card statuses in repository files; always query live st
 3. **Workflow:** Fetch current cards via `trelloReadCard` (`list_by_board`) before moving cards or posting completion links.
 
 ## 2. GitHub Repository & Remote Apple Silicon Verification
-- **Repository:** `https://github.com/jhonnyx2012/kindrep`
+- **Repository:** `https://github.com/jhonnyx2012/recoveroo`
 - **Workflows (`.github/workflows/ci.yml`):** Runs on pushes and pull requests to `main` across `ubuntu-latest` (user interface architecture check, host unit tests, debug Android package) and `macos-latest` (`ComposeApp` framework + Xcode `arm64` simulator build).
 - **Verify Remote Runs:** After pushing changes that affect shared code, Gradle setup, or `iosMain`/`iosApp`, verify the macOS build via:
   ```powershell

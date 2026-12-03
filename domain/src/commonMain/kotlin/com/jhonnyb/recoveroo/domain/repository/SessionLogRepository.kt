@@ -1,0 +1,30 @@
+package com.jhonnyb.recoveroo.domain.repository
+
+import com.jhonnyb.recoveroo.domain.model.FeelingTag
+import com.jhonnyb.recoveroo.domain.model.SessionExerciseLog
+import com.jhonnyb.recoveroo.domain.model.SessionLog
+import kotlinx.coroutines.flow.Flow
+
+interface SessionLogRepository {
+    fun getRecentSessions(limit: Int = DEFAULT_RECENT_SESSION_LIMIT): Flow<List<SessionLog>>
+
+    fun getSessionsForRoutine(routineId: String): Flow<List<SessionLog>>
+
+    fun getSessionsSince(startEpochMilliseconds: Long): Flow<List<SessionLog>>
+
+    suspend fun recordSession(
+        sessionLog: SessionLog,
+        exerciseLogs: List<SessionExerciseLog>,
+    )
+
+    suspend fun updateCheckIn(
+        sessionLogId: String,
+        painScore: Int?,
+        feelingTag: FeelingTag?,
+        notes: String?,
+    )
+
+    companion object {
+        const val DEFAULT_RECENT_SESSION_LIMIT: Int = 30
+    }
+}

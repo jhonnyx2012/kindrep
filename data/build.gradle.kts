@@ -10,7 +10,7 @@ plugins {
 
 kotlin {
     android {
-        namespace = "com.jhonnyb.kindrep.data"
+        namespace = "com.jhonnyb.recoveroo.data"
         compileSdk = libs.versions.android.compileSdk.get().toInt()
         minSdk = libs.versions.android.minSdk.get().toInt()
 

@@ -2,7 +2,7 @@ import SwiftUI
 import UIKit
 import ComposeApp
 
-final class KindrepAppDelegate: NSObject, UIApplicationDelegate {
+final class AppDelegate: NSObject, UIApplicationDelegate {
     func application(
         _ application: UIApplication,
         supportedInterfaceOrientationsFor window: UIWindow?
@@ -15,7 +15,7 @@ final class KindrepAppDelegate: NSObject, UIApplicationDelegate {
 
 @main
 struct iOSApp: App {
-    @UIApplicationDelegateAdaptor(KindrepAppDelegate.self)
+    @UIApplicationDelegateAdaptor(AppDelegate.self)
     private var appDelegate
 
     var body: some Scene {

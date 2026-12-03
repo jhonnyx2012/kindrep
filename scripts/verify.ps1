@@ -17,7 +17,7 @@ if (-not $env:ANDROID_HOME) {
     }
 }
 
-Write-Host "==> Running Kindrep multi-module verification harness (Domain + Data + Compose Architecture & Previews + Host Tests + Android Debug Build)..."
+Write-Host "==> Running Recoveroo multi-module verification harness (Domain + Data + Compose Architecture & Previews + Host Tests + Android Debug Build)..."
 & .\gradlew.bat `
     :domain:verifyDomainImmutability `
     :domain:jvmTest `

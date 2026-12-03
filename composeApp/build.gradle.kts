@@ -18,7 +18,7 @@ plugins {
 
 kotlin {
     android {
-        namespace = "com.jhonnyb.kindrep.shared"
+        namespace = "com.jhonnyb.recoveroo.shared"
         compileSdk = libs.versions.android.compileSdk.get().toInt()
         minSdk = libs.versions.android.minSdk.get().toInt()
 
@@ -99,7 +99,7 @@ dependencies {
 
 compose.resources {
     publicResClass = true
-    packageOfResClass = "com.jhonnyb.kindrep.generated.resources"
+    packageOfResClass = "com.jhonnyb.recoveroo.generated.resources"
 }
 
 abstract class VerifyUiArchitectureTask : DefaultTask() {
@@ -160,7 +160,7 @@ abstract class VerifyUiArchitectureTask : DefaultTask() {
 
             if (relativePath.startsWith("presentation/") && file.name.endsWith("ViewModel.kt")) {
                 if (!onIntentSignaturePattern.containsMatchIn(content)) {
-                    violations += "$relativePath must expose 'fun onIntent(...)' to follow Kindrep's Model-View-Intent Unidirectional Data Flow standard."
+                    violations += "$relativePath must expose 'fun onIntent(...)' to follow the app's Model-View-Intent Unidirectional Data Flow standard."
                 }
                 val expectedTestFileName = file.nameWithoutExtension + "Test.kt"
                 val matchingTestFile = testFilesByName[expectedTestFileName]
@@ -197,7 +197,7 @@ abstract class VerifyUiArchitectureTask : DefaultTask() {
         if (violations.isNotEmpty()) {
             val formattedViolations = violations.joinToString("\n") { " - $it" }
             throw GradleException(
-                "Kindrep UI & Model-View-Intent architecture verification failed:\n$formattedViolations",
+                "UI & Model-View-Intent architecture verification failed:\n$formattedViolations",
             )
         }
     }
@@ -206,9 +206,9 @@ abstract class VerifyUiArchitectureTask : DefaultTask() {
 val verifyUiArchitecture = tasks.register<VerifyUiArchitectureTask>("verifyUiArchitecture") {
     group = "verification"
     description = "Verifies file size bounds, Model-View-Intent ViewModel entry points and test parity, string localization, landscape scrollability, and the single-@Preview-per-file rule."
-    sourceRoot.set(layout.projectDirectory.dir("src/commonMain/kotlin/com/jhonnyb/kindrep"))
-    androidSourceRoot.set(layout.projectDirectory.dir("src/androidMain/kotlin/com/jhonnyb/kindrep"))
-    testSourceRoot.set(layout.projectDirectory.dir("src/commonTest/kotlin/com/jhonnyb/kindrep"))
+    sourceRoot.set(layout.projectDirectory.dir("src/commonMain/kotlin/com/jhonnyb/recoveroo"))
+    androidSourceRoot.set(layout.projectDirectory.dir("src/androidMain/kotlin/com/jhonnyb/recoveroo"))
+    testSourceRoot.set(layout.projectDirectory.dir("src/commonTest/kotlin/com/jhonnyb/recoveroo"))
 }
 
 tasks.named("check") {
