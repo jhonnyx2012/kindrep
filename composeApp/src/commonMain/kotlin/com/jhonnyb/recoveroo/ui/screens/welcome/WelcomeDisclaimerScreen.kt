@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -35,7 +36,9 @@ import com.jhonnyb.recoveroo.ui.components.CompanionFigure
 import com.jhonnyb.recoveroo.ui.components.CompanionPose
 import com.jhonnyb.recoveroo.ui.components.ResponsiveScrollableColumn
 import com.jhonnyb.recoveroo.ui.theme.AppTheme
+import com.jhonnyb.recoveroo.ui.theme.LocalAdaptiveWindowLayout
 import com.jhonnyb.recoveroo.ui.theme.LocalAppPalette
+import com.jhonnyb.recoveroo.ui.theme.ProvideAdaptiveWindowLayout
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -44,25 +47,50 @@ fun WelcomeDisclaimerScreen(
     onAccept: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val adaptiveLayout = LocalAdaptiveWindowLayout.current
+
     ResponsiveScrollableColumn(
         modifier = modifier,
-        maxContentWidth = CompactFormMaxContentWidth,
+        maxContentWidth = if (adaptiveLayout.useHorizontalHeroLayout) 960.dp else CompactFormMaxContentWidth,
         applySafeDrawingInsets = true,
-        contentPadding = PaddingValues(horizontal = 24.dp, vertical = 20.dp),
+        contentPadding = PaddingValues(
+            horizontal = adaptiveLayout.horizontalScreenPadding,
+            vertical = adaptiveLayout.verticalScreenPadding,
+        ),
         verticalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        WelcomeHeroHeader()
-        DisclaimerSummaryCard()
-        WelcomeActionFooter(onAccept = onAccept)
+        if (adaptiveLayout.useHorizontalHeroLayout) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(36.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                WelcomeHeroHeader(modifier = Modifier.weight(0.46f))
+                Column(
+                    modifier = Modifier.weight(0.54f),
+                    verticalArrangement = Arrangement.spacedBy(20.dp),
+                ) {
+                    DisclaimerSummaryCard()
+                    WelcomeActionFooter(onAccept = onAccept)
+                }
+            }
+        } else {
+            WelcomeHeroHeader()
+            DisclaimerSummaryCard()
+            WelcomeActionFooter(onAccept = onAccept)
+        }
     }
 }
 
 @Composable
-private fun WelcomeHeroHeader() {
+private fun WelcomeHeroHeader(modifier: Modifier = Modifier) {
     val palette = LocalAppPalette.current
 
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
         CompanionFigure(
             pose = CompanionPose.Welcome,
             modifier = Modifier.size(width = 200.dp, height = 150.dp),
@@ -153,12 +181,14 @@ private fun WelcomeActionFooter(onAccept: () -> Unit) {
     }
 }
 
-@Preview(widthDp = 402, heightDp = 874)
+@Preview(widthDp = 1024, heightDp = 768)
 @Composable
 private fun WelcomeDisclaimerScreenPreview() {
     AppTheme {
         Surface(color = LocalAppPalette.current.canvas) {
-            WelcomeDisclaimerScreen(onAccept = {})
+            ProvideAdaptiveWindowLayout {
+                WelcomeDisclaimerScreen(onAccept = {})
+            }
         }
     }
 }

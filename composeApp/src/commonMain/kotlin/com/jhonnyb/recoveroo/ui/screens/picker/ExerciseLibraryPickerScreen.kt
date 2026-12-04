@@ -16,8 +16,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -65,7 +68,9 @@ import com.jhonnyb.recoveroo.presentation.picker.ExerciseLibraryPickerState
 import com.jhonnyb.recoveroo.presentation.picker.ExercisePickerItemUiModel
 import com.jhonnyb.recoveroo.ui.components.DefaultScreenMaxContentWidth
 import com.jhonnyb.recoveroo.ui.theme.AppTheme
+import com.jhonnyb.recoveroo.ui.theme.LocalAdaptiveWindowLayout
 import com.jhonnyb.recoveroo.ui.theme.LocalAppPalette
+import com.jhonnyb.recoveroo.ui.theme.ProvideAdaptiveWindowLayout
 import com.jhonnyb.recoveroo.ui.theme.labelResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -81,81 +86,107 @@ fun ExerciseLibraryPickerScreen(
     onIntent: (ExerciseLibraryPickerIntent) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    LazyColumn(
+    val adaptiveLayout = LocalAdaptiveWindowLayout.current
+
+    Box(
         modifier = modifier
             .fillMaxSize()
             .safeDrawingPadding(),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        contentAlignment = Alignment.TopCenter,
     ) {
-        item(key = PICKER_HEADER_KEY, contentType = "header") {
-            ExercisePickerTopBar(
-                selectedCount = state.selectedCount,
-                onConfirm = { onIntent(ExerciseLibraryPickerIntent.ConfirmSelection) },
-                modifier = Modifier
-                    .widthIn(max = DefaultScreenMaxContentWidth)
-                    .fillMaxWidth(),
-            )
-        }
-
-        item(key = PICKER_HINT_KEY, contentType = "hint") {
-            ExercisePickerSafetyHint(
-                modifier = Modifier
-                    .widthIn(max = DefaultScreenMaxContentWidth)
-                    .fillMaxWidth(),
-            )
-        }
-
-        item(key = PICKER_SEARCH_KEY, contentType = "search") {
-            ExerciseSearchField(
-                query = state.searchQuery,
-                onQueryChange = { query ->
-                    onIntent(ExerciseLibraryPickerIntent.UpdateSearchQuery(query))
-                },
-                modifier = Modifier
-                    .widthIn(max = DefaultScreenMaxContentWidth)
-                    .fillMaxWidth(),
-            )
-        }
-
-        item(key = PICKER_FILTERS_KEY, contentType = "filters") {
-            BodyAreaFilterRow(
-                selectedBodyArea = state.selectedBodyArea,
-                onSelectBodyArea = { bodyArea ->
-                    onIntent(ExerciseLibraryPickerIntent.SelectBodyArea(bodyArea))
-                },
-                modifier = Modifier
-                    .widthIn(max = DefaultScreenMaxContentWidth)
-                    .fillMaxWidth(),
-            )
-        }
-
-        if (!state.isLoading && state.exercises.isEmpty()) {
-            item(key = PICKER_EMPTY_KEY, contentType = "empty") {
-                EmptySearchStateCard(
-                    hasActiveFilters = state.hasActiveFilters,
-                    onClearFilters = { onIntent(ExerciseLibraryPickerIntent.ClearFilters) },
-                    modifier = Modifier
-                        .widthIn(max = DefaultScreenMaxContentWidth)
-                        .fillMaxWidth(),
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(adaptiveLayout.cardGridColumns),
+            modifier = Modifier
+                .widthIn(max = adaptiveLayout.contentMaxWidth)
+                .fillMaxSize(),
+            contentPadding = PaddingValues(
+                horizontal = adaptiveLayout.horizontalScreenPadding,
+                vertical = adaptiveLayout.verticalScreenPadding,
+            ),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            item(
+                key = PICKER_HEADER_KEY,
+                span = { GridItemSpan(maxLineSpan) },
+                contentType = "header",
+            ) {
+                ExercisePickerTopBar(
+                    selectedCount = state.selectedCount,
+                    onConfirm = { onIntent(ExerciseLibraryPickerIntent.ConfirmSelection) },
+                    modifier = Modifier.fillMaxWidth(),
                 )
             }
-        } else {
-            items(
-                items = state.exercises,
-                key = { it.id },
-                contentType = { "exercise-row" },
-            ) { exercise ->
-                ExerciseCatalogRow(
-                    exercise = exercise,
-                    onToggle = {
-                        onIntent(ExerciseLibraryPickerIntent.ToggleExerciseSelection(exercise.id))
+
+            item(
+                key = PICKER_HINT_KEY,
+                span = { GridItemSpan(maxLineSpan) },
+                contentType = "hint",
+            ) {
+                ExercisePickerSafetyHint(modifier = Modifier.fillMaxWidth())
+            }
+
+            item(
+                key = PICKER_SEARCH_KEY,
+                span = { GridItemSpan(maxLineSpan) },
+                contentType = "search",
+            ) {
+                ExerciseSearchField(
+                    query = state.searchQuery,
+                    onQueryChange = { query ->
+                        onIntent(ExerciseLibraryPickerIntent.UpdateSearchQuery(query))
                     },
-                    modifier = Modifier
-                        .widthIn(max = DefaultScreenMaxContentWidth)
-                        .fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth(),
                 )
+            }
+
+            item(
+                key = PICKER_FILTERS_KEY,
+                span = { GridItemSpan(maxLineSpan) },
+                contentType = "filters",
+            ) {
+                BodyAreaFilterRow(
+                    selectedBodyArea = state.selectedBodyArea,
+                    onSelectBodyArea = { bodyArea ->
+                        onIntent(ExerciseLibraryPickerIntent.SelectBodyArea(bodyArea))
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+
+            if (!state.isLoading && state.exercises.isEmpty()) {
+                item(
+                    key = PICKER_EMPTY_KEY,
+                    span = { GridItemSpan(maxLineSpan) },
+                    contentType = "empty",
+                ) {
+                    Box(
+                        modifier = Modifier.fillMaxWidth(),
+                        contentAlignment = Alignment.TopCenter,
+                    ) {
+                        EmptySearchStateCard(
+                            hasActiveFilters = state.hasActiveFilters,
+                            onClearFilters = { onIntent(ExerciseLibraryPickerIntent.ClearFilters) },
+                            modifier = Modifier
+                                .widthIn(max = DefaultScreenMaxContentWidth)
+                                .fillMaxWidth(),
+                        )
+                    }
+                }
+            } else {
+                items(
+                    items = state.exercises,
+                    key = { it.id },
+                    contentType = { "exercise-row" },
+                ) { exercise ->
+                    ExerciseCatalogRow(
+                        exercise = exercise,
+                        onToggle = {
+                            onIntent(ExerciseLibraryPickerIntent.ToggleExerciseSelection(exercise.id))
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
             }
         }
     }
@@ -545,12 +576,13 @@ private fun exerciseMetadataLabel(exercise: ExercisePickerItemUiModel): String {
     }
 }
 
-@Preview(widthDp = 402, heightDp = 874)
+@Preview(widthDp = 1024, heightDp = 768)
 @Composable
 private fun ExerciseLibraryPickerScreenPreview() {
     AppTheme {
         Surface(color = LocalAppPalette.current.canvas) {
-            ExerciseLibraryPickerScreen(
+            ProvideAdaptiveWindowLayout {
+                ExerciseLibraryPickerScreen(
                 state = ExerciseLibraryPickerState(
                     isLoading = false,
                     selectedBodyArea = BodyArea.LOWER_BACK,
@@ -604,6 +636,7 @@ private fun ExerciseLibraryPickerScreenPreview() {
                 ),
                 onIntent = {},
             )
+            }
         }
     }
 }

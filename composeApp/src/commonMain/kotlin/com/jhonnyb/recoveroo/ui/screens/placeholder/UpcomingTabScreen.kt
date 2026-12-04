@@ -20,7 +20,9 @@ import com.jhonnyb.recoveroo.navigation.TopLevelDestination
 import com.jhonnyb.recoveroo.ui.components.MainNavigationScaffold
 import com.jhonnyb.recoveroo.ui.components.ResponsiveScrollableColumn
 import com.jhonnyb.recoveroo.ui.theme.AppTheme
+import com.jhonnyb.recoveroo.ui.theme.LocalAdaptiveWindowLayout
 import com.jhonnyb.recoveroo.ui.theme.LocalAppPalette
+import com.jhonnyb.recoveroo.ui.theme.ProvideAdaptiveWindowLayout
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -32,10 +34,15 @@ fun UpcomingTabScreen(
     modifier: Modifier = Modifier,
 ) {
     val palette = LocalAppPalette.current
+    val adaptiveLayout = LocalAdaptiveWindowLayout.current
 
     ResponsiveScrollableColumn(
         modifier = modifier,
-        contentPadding = PaddingValues(horizontal = 24.dp, vertical = 20.dp),
+        maxContentWidth = adaptiveLayout.contentMaxWidth,
+        contentPadding = PaddingValues(
+            horizontal = adaptiveLayout.horizontalScreenPadding,
+            vertical = adaptiveLayout.verticalScreenPadding,
+        ),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Text(
@@ -68,18 +75,20 @@ fun UpcomingTabScreen(
     }
 }
 
-@Preview(widthDp = 402, heightDp = 874)
+@Preview(widthDp = 1024, heightDp = 768)
 @Composable
 private fun UpcomingTabScreenPreview() {
     AppTheme {
-        MainNavigationScaffold(
-            selectedDestination = TopLevelDestination.PROGRESS,
-            onSelectDestination = {},
-        ) {
-            UpcomingTabScreen(
-                title = stringResource(Res.string.progress_title),
-                subtitle = stringResource(Res.string.progress_subtitle),
-            )
+        ProvideAdaptiveWindowLayout {
+            MainNavigationScaffold(
+                selectedDestination = TopLevelDestination.PROGRESS,
+                onSelectDestination = {},
+            ) {
+                UpcomingTabScreen(
+                    title = stringResource(Res.string.progress_title),
+                    subtitle = stringResource(Res.string.progress_subtitle),
+                )
+            }
         }
     }
 }

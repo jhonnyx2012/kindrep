@@ -146,7 +146,7 @@ private fun RowScope.NavigationTabItemPill(
 private val RoutineRowVerticalFractions = floatArrayOf(0.27f, 0.50f, 0.73f)
 
 @Composable
-private fun DestinationVectorIcon(
+internal fun DestinationVectorIcon(
     destination: TopLevelDestination,
     tint: Color,
     modifier: Modifier = Modifier,

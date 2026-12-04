@@ -13,8 +13,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -56,7 +58,9 @@ import com.jhonnyb.recoveroo.ui.components.CompanionPose
 import com.jhonnyb.recoveroo.ui.components.DefaultScreenMaxContentWidth
 import com.jhonnyb.recoveroo.ui.components.MainNavigationScaffold
 import com.jhonnyb.recoveroo.ui.theme.AppTheme
+import com.jhonnyb.recoveroo.ui.theme.LocalAdaptiveWindowLayout
 import com.jhonnyb.recoveroo.ui.theme.LocalAppPalette
+import com.jhonnyb.recoveroo.ui.theme.ProvideAdaptiveWindowLayout
 import org.jetbrains.compose.resources.stringResource
 
 private const val ROUTINES_HEADER_KEY = "routines-header"
@@ -69,44 +73,66 @@ fun RoutinesScreen(
     onIntent: (RoutinesIntent) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    LazyColumn(
-        modifier = modifier.fillMaxSize(),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        item(key = ROUTINES_HEADER_KEY, contentType = "header") {
-            RoutinesHeader(
-                onCreateRoutine = { onIntent(RoutinesIntent.CreateNewRoutine) },
-                modifier = Modifier
-                    .widthIn(max = DefaultScreenMaxContentWidth)
-                    .fillMaxWidth(),
-            )
-        }
+    val adaptiveLayout = LocalAdaptiveWindowLayout.current
 
-        if (!state.isLoading && state.routines.isEmpty()) {
-            item(key = ROUTINES_EMPTY_KEY, contentType = "empty") {
-                RoutinesEmptyStateCard(
+    Box(
+        modifier = modifier.fillMaxSize(),
+        contentAlignment = Alignment.TopCenter,
+    ) {
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(adaptiveLayout.routineCardColumns),
+            modifier = Modifier
+                .widthIn(max = adaptiveLayout.routineListMaxWidth)
+                .fillMaxSize(),
+            contentPadding = PaddingValues(
+                horizontal = adaptiveLayout.horizontalScreenPadding,
+                vertical = adaptiveLayout.verticalScreenPadding,
+            ),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            item(
+                key = ROUTINES_HEADER_KEY,
+                span = { GridItemSpan(maxLineSpan) },
+                contentType = "header",
+            ) {
+                RoutinesHeader(
                     onCreateRoutine = { onIntent(RoutinesIntent.CreateNewRoutine) },
-                    modifier = Modifier
-                        .widthIn(max = DefaultScreenMaxContentWidth)
-                        .fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth(),
                 )
             }
-        } else {
-            items(
-                items = state.routines,
-                key = { it.id },
-                contentType = { "routine-card" },
-            ) { routine ->
-                RoutinePlanCard(
-                    routine = routine,
-                    onEdit = { onIntent(RoutinesIntent.EditRoutine(routine.id)) },
-                    onStartSession = { onIntent(RoutinesIntent.StartSession(routine.id)) },
-                    modifier = Modifier
-                        .widthIn(max = DefaultScreenMaxContentWidth)
-                        .fillMaxWidth(),
-                )
+
+            if (!state.isLoading && state.routines.isEmpty()) {
+                item(
+                    key = ROUTINES_EMPTY_KEY,
+                    span = { GridItemSpan(maxLineSpan) },
+                    contentType = "empty",
+                ) {
+                    Box(
+                        modifier = Modifier.fillMaxWidth(),
+                        contentAlignment = Alignment.TopCenter,
+                    ) {
+                        RoutinesEmptyStateCard(
+                            onCreateRoutine = { onIntent(RoutinesIntent.CreateNewRoutine) },
+                            modifier = Modifier
+                                .widthIn(max = DefaultScreenMaxContentWidth)
+                                .fillMaxWidth(),
+                        )
+                    }
+                }
+            } else {
+                items(
+                    items = state.routines,
+                    key = { it.id },
+                    contentType = { "routine-card" },
+                ) { routine ->
+                    RoutinePlanCard(
+                        routine = routine,
+                        onEdit = { onIntent(RoutinesIntent.EditRoutine(routine.id)) },
+                        onStartSession = { onIntent(RoutinesIntent.StartSession(routine.id)) },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
             }
         }
     }
@@ -412,15 +438,16 @@ private fun RoutinesEmptyStateCard(
     }
 }
 
-@Preview(widthDp = 402, heightDp = 874)
+@Preview(widthDp = 1194, heightDp = 834)
 @Composable
 private fun RoutinesScreenPreview() {
     AppTheme {
-        MainNavigationScaffold(
-            selectedDestination = TopLevelDestination.ROUTINES,
-            onSelectDestination = {},
-        ) {
-            RoutinesScreen(
+        ProvideAdaptiveWindowLayout {
+            MainNavigationScaffold(
+                selectedDestination = TopLevelDestination.ROUTINES,
+                onSelectDestination = {},
+            ) {
+                RoutinesScreen(
                 state = RoutinesState(
                     isLoading = false,
                     routines = listOf(
@@ -460,6 +487,7 @@ private fun RoutinesScreenPreview() {
                 ),
                 onIntent = {},
             )
+            }
         }
     }
 }

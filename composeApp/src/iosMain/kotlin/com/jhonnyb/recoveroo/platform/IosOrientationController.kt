@@ -2,7 +2,7 @@ package com.jhonnyb.recoveroo.platform
 
 import platform.UIKit.UIApplication
 import platform.UIKit.UIInterfaceOrientationMask
-import platform.UIKit.UIInterfaceOrientationMaskAllButUpsideDown
+import platform.UIKit.UIInterfaceOrientationMaskAll
 import platform.UIKit.UIInterfaceOrientationMaskLandscape
 import platform.UIKit.UIWindow
 import platform.UIKit.UIWindowScene
@@ -11,7 +11,7 @@ import platform.UIKit.setNeedsUpdateOfSupportedInterfaceOrientations
 
 object IosOrientationController {
     var supportedInterfaceOrientations: UIInterfaceOrientationMask =
-        UIInterfaceOrientationMaskAllButUpsideDown
+        UIInterfaceOrientationMaskAll
         private set
 
     fun requestLandscape() {
@@ -20,8 +20,8 @@ object IosOrientationController {
     }
 
     fun restoreNaturalOrientation() {
-        supportedInterfaceOrientations = UIInterfaceOrientationMaskAllButUpsideDown
-        applyOrientationPreference(UIInterfaceOrientationMaskAllButUpsideDown)
+        supportedInterfaceOrientations = UIInterfaceOrientationMaskAll
+        applyOrientationPreference(UIInterfaceOrientationMaskAll)
     }
 
     private fun applyOrientationPreference(mask: UIInterfaceOrientationMask) {

@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -17,8 +18,10 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -51,31 +54,22 @@ import com.jhonnyb.recoveroo.generated.resources.routine_editor_edit_title
 import com.jhonnyb.recoveroo.generated.resources.routine_editor_empty_exercises_subtitle
 import com.jhonnyb.recoveroo.generated.resources.routine_editor_empty_exercises_title
 import com.jhonnyb.recoveroo.generated.resources.routine_editor_exercises_heading
-import com.jhonnyb.recoveroo.generated.resources.routine_editor_meta_bilateral_hold_multi_set
-import com.jhonnyb.recoveroo.generated.resources.routine_editor_meta_bilateral_hold_single_set
-import com.jhonnyb.recoveroo.generated.resources.routine_editor_meta_bilateral_multi_set
-import com.jhonnyb.recoveroo.generated.resources.routine_editor_meta_bilateral_single_set
-import com.jhonnyb.recoveroo.generated.resources.routine_editor_meta_bilateral_timed_hold_multi_set
-import com.jhonnyb.recoveroo.generated.resources.routine_editor_meta_bilateral_timed_hold_single_set
-import com.jhonnyb.recoveroo.generated.resources.routine_editor_meta_reps_hold_multi_set
-import com.jhonnyb.recoveroo.generated.resources.routine_editor_meta_reps_hold_single_set
-import com.jhonnyb.recoveroo.generated.resources.routine_editor_meta_reps_multi_set
-import com.jhonnyb.recoveroo.generated.resources.routine_editor_meta_reps_single_set
-import com.jhonnyb.recoveroo.generated.resources.routine_editor_meta_timed_hold_multi_set
-import com.jhonnyb.recoveroo.generated.resources.routine_editor_meta_timed_hold_single_set
 import com.jhonnyb.recoveroo.generated.resources.routine_editor_name_label
 import com.jhonnyb.recoveroo.generated.resources.routine_editor_name_placeholder
 import com.jhonnyb.recoveroo.generated.resources.routine_editor_new_title
 import com.jhonnyb.recoveroo.generated.resources.routine_editor_save_action
-import com.jhonnyb.recoveroo.generated.resources.routines_edit_action
 import com.jhonnyb.recoveroo.presentation.editor.EditableRoutineExerciseUiModel
 import com.jhonnyb.recoveroo.presentation.editor.RoutineEditorIntent
 import com.jhonnyb.recoveroo.presentation.editor.RoutineEditorState
 import com.jhonnyb.recoveroo.ui.components.DefaultScreenMaxContentWidth
+import com.jhonnyb.recoveroo.ui.components.RoutineEditorExerciseRow
 import com.jhonnyb.recoveroo.ui.dialogs.DeleteRoutineConfirmationDialog
 import com.jhonnyb.recoveroo.ui.dialogs.EditExerciseBottomSheet
+import com.jhonnyb.recoveroo.ui.theme.AdaptiveWindowLayout
 import com.jhonnyb.recoveroo.ui.theme.AppTheme
+import com.jhonnyb.recoveroo.ui.theme.LocalAdaptiveWindowLayout
 import com.jhonnyb.recoveroo.ui.theme.LocalAppPalette
+import com.jhonnyb.recoveroo.ui.theme.ProvideAdaptiveWindowLayout
 import org.jetbrains.compose.resources.stringResource
 
 private const val EDITOR_TOP_BAR_KEY = "editor-top-bar"
@@ -91,6 +85,8 @@ fun RoutineEditorScreen(
     onIntent: (RoutineEditorIntent) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val adaptiveLayout = LocalAdaptiveWindowLayout.current
+
     state.editingExerciseDraft?.let { draft ->
         EditExerciseBottomSheet(
             draft = draft,
@@ -106,12 +102,148 @@ fun RoutineEditorScreen(
         )
     }
 
+    if (adaptiveLayout.useTwoPaneLayout) {
+        RoutineEditorTwoPaneLayout(
+            state = state,
+            adaptiveLayout = adaptiveLayout,
+            onIntent = onIntent,
+            modifier = modifier,
+        )
+    } else {
+        RoutineEditorSingleColumnLayout(
+            state = state,
+            adaptiveLayout = adaptiveLayout,
+            onIntent = onIntent,
+            modifier = modifier,
+        )
+    }
+}
+
+@Composable
+private fun RoutineEditorTwoPaneLayout(
+    state: RoutineEditorState,
+    adaptiveLayout: AdaptiveWindowLayout,
+    onIntent: (RoutineEditorIntent) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .safeDrawingPadding(),
+        contentAlignment = Alignment.TopCenter,
+    ) {
+        Column(
+            modifier = Modifier
+                .widthIn(max = adaptiveLayout.contentMaxWidth)
+                .fillMaxSize()
+                .padding(
+                    horizontal = adaptiveLayout.horizontalScreenPadding,
+                    vertical = adaptiveLayout.verticalScreenPadding,
+                ),
+            verticalArrangement = Arrangement.spacedBy(20.dp),
+        ) {
+            RoutineEditorTopBar(
+                isNewRoutine = state.isNewRoutine,
+                canSave = state.canSave,
+                onBack = { onIntent(RoutineEditorIntent.NavigateBack) },
+                onSave = { onIntent(RoutineEditorIntent.SaveRoutine) },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(24.dp),
+            ) {
+                Column(
+                    modifier = Modifier
+                        .weight(0.42f)
+                        .fillMaxHeight()
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    RoutineNameCard(
+                        name = state.routineName,
+                        onNameChange = { name -> onIntent(RoutineEditorIntent.UpdateName(name)) },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    RoutineScheduleRow(
+                        dailyTargetCount = state.dailyTargetCount,
+                        breakDurationSeconds = state.breakDurationSeconds,
+                        onSelectDailyGoal = { goal -> onIntent(RoutineEditorIntent.SelectDailyGoal(goal)) },
+                        onSelectBreakDuration = { seconds ->
+                            onIntent(RoutineEditorIntent.SelectBreakDuration(seconds))
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    RoutineEditorFooter(
+                        showDeleteAction = !state.isNewRoutine,
+                        onAddExercises = { onIntent(RoutineEditorIntent.OpenExercisePicker) },
+                        onRequestDelete = { onIntent(RoutineEditorIntent.RequestDeleteRoutine) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 4.dp),
+                    )
+                }
+                LazyColumn(
+                    modifier = Modifier
+                        .weight(0.58f)
+                        .fillMaxHeight(),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    contentPadding = PaddingValues(bottom = 16.dp),
+                ) {
+                    item(key = EDITOR_EXERCISES_HEADING_KEY, contentType = "section-heading") {
+                        Text(
+                            text = stringResource(Res.string.routine_editor_exercises_heading),
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                            ),
+                            color = LocalAppPalette.current.textMuted,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                    if (!state.isLoading && state.exercises.isEmpty()) {
+                        item(key = EDITOR_EXERCISES_EMPTY_KEY, contentType = "empty-exercises") {
+                            EmptyExercisesCard(modifier = Modifier.fillMaxWidth())
+                        }
+                    } else {
+                        items(
+                            items = state.exercises,
+                            key = { it.id },
+                            contentType = { "exercise-item" },
+                        ) { exercise ->
+                            RoutineEditorExerciseRow(
+                                exercise = exercise,
+                                onEdit = { onIntent(RoutineEditorIntent.OpenExerciseEditor(exercise.id)) },
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RoutineEditorSingleColumnLayout(
+    state: RoutineEditorState,
+    adaptiveLayout: AdaptiveWindowLayout,
+    onIntent: (RoutineEditorIntent) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val maxColumnWidth = if (adaptiveLayout.isMultiColumnSupported) 720.dp else DefaultScreenMaxContentWidth
+
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
             .safeDrawingPadding(),
         horizontalAlignment = Alignment.CenterHorizontally,
-        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
+        contentPadding = PaddingValues(
+            horizontal = adaptiveLayout.horizontalScreenPadding,
+            vertical = 14.dp,
+        ),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item(key = EDITOR_TOP_BAR_KEY, contentType = "top-bar") {
@@ -121,7 +253,7 @@ fun RoutineEditorScreen(
                 onBack = { onIntent(RoutineEditorIntent.NavigateBack) },
                 onSave = { onIntent(RoutineEditorIntent.SaveRoutine) },
                 modifier = Modifier
-                    .widthIn(max = DefaultScreenMaxContentWidth)
+                    .widthIn(max = maxColumnWidth)
                     .fillMaxWidth(),
             )
         }
@@ -131,7 +263,7 @@ fun RoutineEditorScreen(
                 name = state.routineName,
                 onNameChange = { name -> onIntent(RoutineEditorIntent.UpdateName(name)) },
                 modifier = Modifier
-                    .widthIn(max = DefaultScreenMaxContentWidth)
+                    .widthIn(max = maxColumnWidth)
                     .fillMaxWidth(),
             )
         }
@@ -145,7 +277,7 @@ fun RoutineEditorScreen(
                     onIntent(RoutineEditorIntent.SelectBreakDuration(seconds))
                 },
                 modifier = Modifier
-                    .widthIn(max = DefaultScreenMaxContentWidth)
+                    .widthIn(max = maxColumnWidth)
                     .fillMaxWidth(),
             )
         }
@@ -159,7 +291,7 @@ fun RoutineEditorScreen(
                 ),
                 color = LocalAppPalette.current.textMuted,
                 modifier = Modifier
-                    .widthIn(max = DefaultScreenMaxContentWidth)
+                    .widthIn(max = maxColumnWidth)
                     .fillMaxWidth()
                     .padding(top = 4.dp),
             )
@@ -169,7 +301,7 @@ fun RoutineEditorScreen(
             item(key = EDITOR_EXERCISES_EMPTY_KEY, contentType = "empty-exercises") {
                 EmptyExercisesCard(
                     modifier = Modifier
-                        .widthIn(max = DefaultScreenMaxContentWidth)
+                        .widthIn(max = maxColumnWidth)
                         .fillMaxWidth(),
                 )
             }
@@ -183,7 +315,7 @@ fun RoutineEditorScreen(
                     exercise = exercise,
                     onEdit = { onIntent(RoutineEditorIntent.OpenExerciseEditor(exercise.id)) },
                     modifier = Modifier
-                        .widthIn(max = DefaultScreenMaxContentWidth)
+                        .widthIn(max = maxColumnWidth)
                         .fillMaxWidth(),
                 )
             }
@@ -195,7 +327,7 @@ fun RoutineEditorScreen(
                 onAddExercises = { onIntent(RoutineEditorIntent.OpenExercisePicker) },
                 onRequestDelete = { onIntent(RoutineEditorIntent.RequestDeleteRoutine) },
                 modifier = Modifier
-                    .widthIn(max = DefaultScreenMaxContentWidth)
+                    .widthIn(max = maxColumnWidth)
                     .fillMaxWidth()
                     .padding(top = 4.dp),
             )
@@ -416,70 +548,6 @@ private fun ScheduleOptionPill(
 }
 
 @Composable
-private fun RoutineEditorExerciseRow(
-    exercise: EditableRoutineExerciseUiModel,
-    onEdit: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val palette = LocalAppPalette.current
-
-    Surface(
-        shape = RoundedCornerShape(12.dp),
-        color = palette.surface,
-        border = BorderStroke(1.dp, palette.border),
-        modifier = modifier
-            .clip(RoundedCornerShape(12.dp))
-            .clickable(onClick = onEdit),
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(end = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
-            ) {
-                Text(
-                    text = exercise.name,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = palette.textPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    text = exerciseTargetSummaryLabel(exercise),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = palette.textMuted,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(if (palette.isDark) palette.surfaceVariant else palette.surface)
-                    .padding(horizontal = 12.dp, vertical = 6.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = stringResource(Res.string.routines_edit_action),
-                    style = MaterialTheme.typography.labelMedium.copy(
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.SemiBold,
-                    ),
-                    color = if (palette.isDark) palette.textPrimary else palette.primary,
-                )
-            }
-        }
-    }
-}
-
-@Composable
 private fun EmptyExercisesCard(modifier: Modifier = Modifier) {
     val palette = LocalAppPalette.current
 
@@ -559,92 +627,13 @@ private fun RoutineEditorFooter(
     }
 }
 
-@Composable
-private fun exerciseTargetSummaryLabel(exercise: EditableRoutineExerciseUiModel): String {
-    val singleSet = exercise.sets <= 1
-    return when (exercise.mode) {
-        ExerciseExecutionMode.TIMED_HOLD -> when {
-            exercise.isBilateral && singleSet -> stringResource(
-                Res.string.routine_editor_meta_bilateral_timed_hold_single_set,
-                exercise.holdSeconds,
-            )
-
-            exercise.isBilateral -> stringResource(
-                Res.string.routine_editor_meta_bilateral_timed_hold_multi_set,
-                exercise.holdSeconds,
-                exercise.sets,
-            )
-
-            singleSet -> stringResource(
-                Res.string.routine_editor_meta_timed_hold_single_set,
-                exercise.holdSeconds,
-            )
-
-            else -> stringResource(
-                Res.string.routine_editor_meta_timed_hold_multi_set,
-                exercise.holdSeconds,
-                exercise.sets,
-            )
-        }
-
-        ExerciseExecutionMode.REPETITIONS -> when {
-            exercise.isBilateral && exercise.holdSeconds > 0 && singleSet -> stringResource(
-                Res.string.routine_editor_meta_bilateral_hold_single_set,
-                exercise.targetRepetitions,
-                exercise.holdSeconds,
-            )
-
-            exercise.isBilateral && exercise.holdSeconds > 0 -> stringResource(
-                Res.string.routine_editor_meta_bilateral_hold_multi_set,
-                exercise.targetRepetitions,
-                exercise.sets,
-                exercise.holdSeconds,
-            )
-
-            exercise.isBilateral && singleSet -> stringResource(
-                Res.string.routine_editor_meta_bilateral_single_set,
-                exercise.targetRepetitions,
-            )
-
-            exercise.isBilateral -> stringResource(
-                Res.string.routine_editor_meta_bilateral_multi_set,
-                exercise.targetRepetitions,
-                exercise.sets,
-            )
-
-            exercise.holdSeconds > 0 && singleSet -> stringResource(
-                Res.string.routine_editor_meta_reps_hold_single_set,
-                exercise.targetRepetitions,
-                exercise.holdSeconds,
-            )
-
-            exercise.holdSeconds > 0 -> stringResource(
-                Res.string.routine_editor_meta_reps_hold_multi_set,
-                exercise.targetRepetitions,
-                exercise.sets,
-                exercise.holdSeconds,
-            )
-
-            singleSet -> stringResource(
-                Res.string.routine_editor_meta_reps_single_set,
-                exercise.targetRepetitions,
-            )
-
-            else -> stringResource(
-                Res.string.routine_editor_meta_reps_multi_set,
-                exercise.targetRepetitions,
-                exercise.sets,
-            )
-        }
-    }
-}
-
-@Preview(widthDp = 402, heightDp = 874)
+@Preview(widthDp = 1194, heightDp = 834)
 @Composable
 private fun RoutineEditorScreenPreview() {
     AppTheme {
         Surface(color = LocalAppPalette.current.canvas) {
-            RoutineEditorScreen(
+            ProvideAdaptiveWindowLayout {
+                RoutineEditorScreen(
                 state = RoutineEditorState(
                     isLoading = false,
                     isNewRoutine = false,
@@ -680,6 +669,7 @@ private fun RoutineEditorScreenPreview() {
                 ),
                 onIntent = {},
             )
+            }
         }
     }
 }

@@ -20,6 +20,7 @@ import com.jhonnyb.recoveroo.presentation.shell.ApplicationShellViewModel
 import com.jhonnyb.recoveroo.ui.dialogs.SafetyNoticeDialog
 import com.jhonnyb.recoveroo.ui.theme.AppTheme
 import com.jhonnyb.recoveroo.ui.theme.LocalAppPalette
+import com.jhonnyb.recoveroo.ui.theme.ProvideAdaptiveWindowLayout
 import org.koin.compose.viewmodel.koinViewModel
 
 @Composable
@@ -53,12 +54,14 @@ fun AppRoot() {
             modifier = Modifier.fillMaxSize(),
             color = palette.canvas,
         ) {
-            if (shellState.isPreferencesLoaded) {
-                AppNavigationHost(
-                    navigationController = navigationController,
-                    shellState = shellState,
-                    onShellIntent = shellViewModel::onIntent,
-                )
+            ProvideAdaptiveWindowLayout {
+                if (shellState.isPreferencesLoaded) {
+                    AppNavigationHost(
+                        navigationController = navigationController,
+                        shellState = shellState,
+                        onShellIntent = shellViewModel::onIntent,
+                    )
+                }
             }
         }
     }

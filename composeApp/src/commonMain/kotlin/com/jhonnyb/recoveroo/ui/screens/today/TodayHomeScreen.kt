@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -16,9 +17,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
@@ -52,8 +59,11 @@ import com.jhonnyb.recoveroo.ui.components.CompanionStreakCard
 import com.jhonnyb.recoveroo.ui.components.DefaultScreenMaxContentWidth
 import com.jhonnyb.recoveroo.ui.components.MainNavigationScaffold
 import com.jhonnyb.recoveroo.ui.components.RoutineSummaryCard
+import com.jhonnyb.recoveroo.ui.theme.AdaptiveWindowLayout
 import com.jhonnyb.recoveroo.ui.theme.AppTheme
+import com.jhonnyb.recoveroo.ui.theme.LocalAdaptiveWindowLayout
 import com.jhonnyb.recoveroo.ui.theme.LocalAppPalette
+import com.jhonnyb.recoveroo.ui.theme.ProvideAdaptiveWindowLayout
 import org.jetbrains.compose.resources.stringResource
 
 private const val TODAY_HEADER_KEY = "today-header"
@@ -66,64 +76,187 @@ fun TodayHomeScreen(
     onIntent: (TodayIntent) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    LazyColumn(
+    val adaptiveLayout = LocalAdaptiveWindowLayout.current
+    val useExpandedDashboard = adaptiveLayout.useTwoPaneLayout &&
+        (state.phase == TodayScreenPhase.ACTIVE_ROUTINES || state.phase == TodayScreenPhase.ALL_DONE_TODAY)
+
+    if (useExpandedDashboard) {
+        TodayExpandedTwoPaneLayout(
+            state = state,
+            adaptiveLayout = adaptiveLayout,
+            onIntent = onIntent,
+            modifier = modifier,
+        )
+    } else {
+        TodayStackedAdaptiveLayout(
+            state = state,
+            adaptiveLayout = adaptiveLayout,
+            onIntent = onIntent,
+            modifier = modifier,
+        )
+    }
+}
+
+@Composable
+private fun TodayExpandedTwoPaneLayout(
+    state: TodayState,
+    adaptiveLayout: AdaptiveWindowLayout,
+    onIntent: (TodayIntent) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Box(
         modifier = modifier.fillMaxSize(),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        contentAlignment = Alignment.TopCenter,
     ) {
-        item(key = TODAY_HEADER_KEY, contentType = "header") {
+        Column(
+            modifier = Modifier
+                .widthIn(max = adaptiveLayout.contentMaxWidth)
+                .fillMaxSize()
+                .padding(
+                    horizontal = adaptiveLayout.horizontalScreenPadding,
+                    vertical = adaptiveLayout.verticalScreenPadding,
+                ),
+            verticalArrangement = Arrangement.spacedBy(20.dp),
+        ) {
             TodayHeaderRow(
                 streakDayCount = state.streakDayCount,
                 onOpenSafetyNotice = { onIntent(TodayIntent.OpenSafetyNotice) },
-                modifier = Modifier
-                    .widthIn(max = DefaultScreenMaxContentWidth)
-                    .fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth(),
             )
-        }
-
-        when (state.phase) {
-            TodayScreenPhase.LOADING -> Unit
-
-            TodayScreenPhase.EMPTY_DAY_ONE -> {
-                item(key = TODAY_EMPTY_KEY, contentType = "empty") {
-                    TodayEmptyStateCard(
-                        onCreateFirstRoutine = { onIntent(TodayIntent.CreateFirstRoutine) },
-                        modifier = Modifier
-                            .widthIn(max = DefaultScreenMaxContentWidth)
-                            .fillMaxWidth(),
-                    )
-                }
-            }
-
-            TodayScreenPhase.ACTIVE_ROUTINES,
-            TodayScreenPhase.ALL_DONE_TODAY,
-            -> {
-                item(key = TODAY_COMPANION_KEY, contentType = "companion") {
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(24.dp),
+            ) {
+                Column(
+                    modifier = Modifier
+                        .weight(0.38f)
+                        .fillMaxHeight()
+                        .verticalScroll(rememberScrollState()),
+                ) {
                     CompanionStreakCard(
                         remainingSessionsToday = state.remainingSessionsToday,
                         isAllDoneToday = state.phase == TodayScreenPhase.ALL_DONE_TODAY,
                         weekDayStatuses = state.weekDayStatuses,
-                        modifier = Modifier
-                            .widthIn(max = DefaultScreenMaxContentWidth)
-                            .fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth(),
                     )
                 }
+                LazyColumn(
+                    modifier = Modifier
+                        .weight(0.62f)
+                        .fillMaxHeight(),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                    contentPadding = PaddingValues(bottom = 16.dp),
+                ) {
+                    items(
+                        items = state.routines,
+                        key = { it.identifier },
+                        contentType = { "routine-summary" },
+                    ) { routine ->
+                        RoutineSummaryCard(
+                            routine = routine,
+                            onStartSession = { routineId ->
+                                onIntent(TodayIntent.StartSession(routineId))
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
 
-                items(
-                    items = state.routines,
-                    key = { it.identifier },
-                    contentType = { "routine-summary" },
-                ) { routine ->
-                    RoutineSummaryCard(
-                        routine = routine,
-                        onStartSession = { routineId ->
-                            onIntent(TodayIntent.StartSession(routineId))
-                        },
-                        modifier = Modifier
-                            .widthIn(max = DefaultScreenMaxContentWidth)
-                            .fillMaxWidth(),
-                    )
+@Composable
+private fun TodayStackedAdaptiveLayout(
+    state: TodayState,
+    adaptiveLayout: AdaptiveWindowLayout,
+    onIntent: (TodayIntent) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val gridColumns = if (adaptiveLayout.isMultiColumnSupported && state.routines.size >= 2) 2 else 1
+
+    Box(
+        modifier = modifier.fillMaxSize(),
+        contentAlignment = Alignment.TopCenter,
+    ) {
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(gridColumns),
+            modifier = Modifier
+                .widthIn(max = adaptiveLayout.contentMaxWidth)
+                .fillMaxSize(),
+            contentPadding = PaddingValues(
+                horizontal = adaptiveLayout.horizontalScreenPadding,
+                vertical = adaptiveLayout.verticalScreenPadding,
+            ),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            item(
+                key = TODAY_HEADER_KEY,
+                span = { GridItemSpan(maxLineSpan) },
+                contentType = "header",
+            ) {
+                TodayHeaderRow(
+                    streakDayCount = state.streakDayCount,
+                    onOpenSafetyNotice = { onIntent(TodayIntent.OpenSafetyNotice) },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+
+            when (state.phase) {
+                TodayScreenPhase.LOADING -> Unit
+
+                TodayScreenPhase.EMPTY_DAY_ONE -> {
+                    item(
+                        key = TODAY_EMPTY_KEY,
+                        span = { GridItemSpan(maxLineSpan) },
+                        contentType = "empty",
+                    ) {
+                        Box(
+                            modifier = Modifier.fillMaxWidth(),
+                            contentAlignment = Alignment.TopCenter,
+                        ) {
+                            TodayEmptyStateCard(
+                                onCreateFirstRoutine = { onIntent(TodayIntent.CreateFirstRoutine) },
+                                modifier = Modifier
+                                    .widthIn(max = DefaultScreenMaxContentWidth)
+                                    .fillMaxWidth(),
+                            )
+                        }
+                    }
+                }
+
+                TodayScreenPhase.ACTIVE_ROUTINES,
+                TodayScreenPhase.ALL_DONE_TODAY,
+                -> {
+                    item(
+                        key = TODAY_COMPANION_KEY,
+                        span = { GridItemSpan(maxLineSpan) },
+                        contentType = "companion",
+                    ) {
+                        CompanionStreakCard(
+                            remainingSessionsToday = state.remainingSessionsToday,
+                            isAllDoneToday = state.phase == TodayScreenPhase.ALL_DONE_TODAY,
+                            weekDayStatuses = state.weekDayStatuses,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+
+                    items(
+                        items = state.routines,
+                        key = { it.identifier },
+                        contentType = { "routine-summary" },
+                    ) { routine ->
+                        RoutineSummaryCard(
+                            routine = routine,
+                            onStartSession = { routineId ->
+                                onIntent(TodayIntent.StartSession(routineId))
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
                 }
             }
         }
@@ -268,32 +401,34 @@ private fun TodayEmptyStateCard(
     }
 }
 
-@Preview(widthDp = 402, heightDp = 874)
+@Preview(widthDp = 1194, heightDp = 834)
 @Composable
 private fun TodayHomeScreenPreview() {
     AppTheme {
-        MainNavigationScaffold(
-            selectedDestination = TopLevelDestination.TODAY,
-            onSelectDestination = {},
-        ) {
-            TodayHomeScreen(
-                state = TodayState(
-                    phase = TodayScreenPhase.ACTIVE_ROUTINES,
-                    streakDayCount = 5,
-                    remainingSessionsToday = 1,
-                    weekDayStatuses = listOf(
-                        WeekDayStatus.COMPLETED,
-                        WeekDayStatus.COMPLETED,
-                        WeekDayStatus.COMPLETED,
-                        WeekDayStatus.COMPLETED,
-                        WeekDayStatus.TODAY,
-                        WeekDayStatus.INCOMPLETE,
-                        WeekDayStatus.INCOMPLETE,
+        ProvideAdaptiveWindowLayout {
+            MainNavigationScaffold(
+                selectedDestination = TopLevelDestination.TODAY,
+                onSelectDestination = {},
+            ) {
+                TodayHomeScreen(
+                    state = TodayState(
+                        phase = TodayScreenPhase.ACTIVE_ROUTINES,
+                        streakDayCount = 5,
+                        remainingSessionsToday = 1,
+                        weekDayStatuses = listOf(
+                            WeekDayStatus.COMPLETED,
+                            WeekDayStatus.COMPLETED,
+                            WeekDayStatus.COMPLETED,
+                            WeekDayStatus.COMPLETED,
+                            WeekDayStatus.TODAY,
+                            WeekDayStatus.INCOMPLETE,
+                            WeekDayStatus.INCOMPLETE,
+                        ),
+                        routines = listOf(RoutineOverview.sampleLowerBackRecovery()),
                     ),
-                    routines = listOf(RoutineOverview.sampleLowerBackRecovery()),
-                ),
-                onIntent = {},
-            )
+                    onIntent = {},
+                )
+            }
         }
     }
 }
