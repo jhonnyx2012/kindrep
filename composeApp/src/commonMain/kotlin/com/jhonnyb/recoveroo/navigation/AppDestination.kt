@@ -8,10 +8,7 @@ sealed interface AppDestination {
     data object Welcome : AppDestination
 
     @Serializable
-    data object Today : AppDestination
-
-    @Serializable
-    data object Routines : AppDestination
+    data object MainTabs : AppDestination
 
     @Serializable
     data class RoutineEditor(val routineIdentifier: String? = null) : AppDestination
@@ -29,7 +26,4 @@ sealed interface AppDestination {
         val sessionIdentifier: String,
         val routineName: String,
     ) : AppDestination
-
-    @Serializable
-    data object Progress : AppDestination
 }

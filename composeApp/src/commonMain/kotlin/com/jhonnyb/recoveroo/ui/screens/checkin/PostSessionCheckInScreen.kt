@@ -1,5 +1,6 @@
 package com.jhonnyb.recoveroo.ui.screens.checkin
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -42,9 +43,10 @@ fun PostSessionCheckInScreen(
     modifier: Modifier = Modifier,
 ) {
     val adaptiveLayout = LocalAdaptiveWindowLayout.current
+    val palette = LocalAppPalette.current
 
     ResponsiveScrollableColumn(
-        modifier = modifier,
+        modifier = modifier.background(palette.canvas),
         maxContentWidth = if (adaptiveLayout.useHorizontalHeroLayout) 840.dp else CompactFormMaxContentWidth,
         applySafeDrawingInsets = true,
         contentPadding = PaddingValues(

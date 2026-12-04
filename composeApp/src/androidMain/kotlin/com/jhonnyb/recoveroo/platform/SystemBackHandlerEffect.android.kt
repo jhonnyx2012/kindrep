@@ -4,7 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 
 @Composable
-actual fun PlayerBackHandlerEffect(
+actual fun SystemBackHandlerEffect(
     enabled: Boolean,
     onBack: () -> Unit,
 ) {

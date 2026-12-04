@@ -1,5 +1,10 @@
 package com.jhonnyb.recoveroo.ui.components
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -23,10 +28,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -36,6 +43,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.jhonnyb.recoveroo.navigation.TopLevelDestination
 import com.jhonnyb.recoveroo.ui.theme.AppTheme
@@ -87,17 +95,50 @@ private fun NavigationTopBorder(borderColor: Color) {
     )
 }
 
+private val BottomBarTabSpacing = 8.dp
+private val ActivePillCornerRadius = 14.dp
+private const val TAB_CONTENT_COLOR_DURATION_MS = 220
+
 @Composable
 private fun NavigationTabRow(
     selectedDestination: TopLevelDestination,
     onSelectDestination: (TopLevelDestination) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val palette = LocalAppPalette.current
+    val tabCount = TopLevelDestination.entries.size
+    val animatedSelectedIndex = animateFloatAsState(
+        targetValue = selectedDestination.ordinal.toFloat(),
+        animationSpec = spring(
+            dampingRatio = 0.78f,
+            stiffness = Spring.StiffnessMediumLow,
+        ),
+        label = "BottomBarIndicatorOffset",
+    )
+
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+            .padding(horizontal = 12.dp, vertical = 8.dp)
+            .drawBehind {
+                if (tabCount <= 0) return@drawBehind
+                val spacingPx = BottomBarTabSpacing.toPx()
+                val pillWidth = (size.width - spacingPx * (tabCount - 1)) / tabCount
+                val visualIndex = if (layoutDirection == LayoutDirection.Rtl) {
+                    (tabCount - 1) - animatedSelectedIndex.value
+                } else {
+                    animatedSelectedIndex.value
+                }
+                val pillLeft = visualIndex * (pillWidth + spacingPx)
+                val cornerRadiusPx = ActivePillCornerRadius.toPx()
+                drawRoundRect(
+                    color = palette.primary,
+                    topLeft = Offset(x = pillLeft, y = 0f),
+                    size = Size(width = pillWidth, height = size.height),
+                    cornerRadius = CornerRadius(cornerRadiusPx, cornerRadiusPx),
+                )
+            },
+        horizontalArrangement = Arrangement.spacedBy(BottomBarTabSpacing),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         TopLevelDestination.entries.forEach { destination ->
@@ -117,14 +158,16 @@ private fun RowScope.NavigationTabItemPill(
     onSelect: () -> Unit,
 ) {
     val palette = LocalAppPalette.current
-    val pillBackgroundColor = if (isSelected) palette.primary else Color.Transparent
-    val contentColor = if (isSelected) palette.onPrimary else palette.textMuted
+    val contentColor by animateColorAsState(
+        targetValue = if (isSelected) palette.onPrimary else palette.textMuted,
+        animationSpec = tween(durationMillis = TAB_CONTENT_COLOR_DURATION_MS),
+        label = "BottomBarTabContentColor",
+    )
 
     Column(
         modifier = Modifier
             .weight(1f)
-            .clip(RoundedCornerShape(14.dp))
-            .background(pillBackgroundColor)
+            .clip(RoundedCornerShape(ActivePillCornerRadius))
             .clickable(onClick = onSelect)
             .padding(vertical = 8.dp, horizontal = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,

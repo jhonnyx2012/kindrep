@@ -1,6 +1,7 @@
 package com.jhonnyb.recoveroo.ui.screens.welcome
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -48,9 +49,10 @@ fun WelcomeDisclaimerScreen(
     modifier: Modifier = Modifier,
 ) {
     val adaptiveLayout = LocalAdaptiveWindowLayout.current
+    val palette = LocalAppPalette.current
 
     ResponsiveScrollableColumn(
-        modifier = modifier,
+        modifier = modifier.background(palette.canvas),
         maxContentWidth = if (adaptiveLayout.useHorizontalHeroLayout) 960.dp else CompactFormMaxContentWidth,
         applySafeDrawingInsets = true,
         contentPadding = PaddingValues(

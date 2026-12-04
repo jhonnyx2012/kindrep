@@ -86,6 +86,7 @@ fun RoutineEditorScreen(
     modifier: Modifier = Modifier,
 ) {
     val adaptiveLayout = LocalAdaptiveWindowLayout.current
+    val palette = LocalAppPalette.current
 
     state.editingExerciseDraft?.let { draft ->
         EditExerciseBottomSheet(
@@ -102,20 +103,23 @@ fun RoutineEditorScreen(
         )
     }
 
-    if (adaptiveLayout.useTwoPaneLayout) {
-        RoutineEditorTwoPaneLayout(
-            state = state,
-            adaptiveLayout = adaptiveLayout,
-            onIntent = onIntent,
-            modifier = modifier,
-        )
-    } else {
-        RoutineEditorSingleColumnLayout(
-            state = state,
-            adaptiveLayout = adaptiveLayout,
-            onIntent = onIntent,
-            modifier = modifier,
-        )
+    Surface(
+        modifier = modifier.fillMaxSize(),
+        color = palette.canvas,
+    ) {
+        if (adaptiveLayout.useTwoPaneLayout) {
+            RoutineEditorTwoPaneLayout(
+                state = state,
+                adaptiveLayout = adaptiveLayout,
+                onIntent = onIntent,
+            )
+        } else {
+            RoutineEditorSingleColumnLayout(
+                state = state,
+                adaptiveLayout = adaptiveLayout,
+                onIntent = onIntent,
+            )
+        }
     }
 }
 

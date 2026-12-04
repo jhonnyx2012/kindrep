@@ -65,14 +65,11 @@ class ApplicationShellViewModel(
     }
 
     private fun handleSelectDestination(intent: ApplicationShellIntent.SelectTopLevelDestination) {
-        val previousDestination = mutableState.value.selectedDestination
+        if (mutableState.value.selectedDestination == intent.destination) {
+            return
+        }
         mutableState.update { currentState ->
             currentState.copy(selectedDestination = intent.destination)
-        }
-        if (previousDestination != intent.destination) {
-            effectChannel.trySend(
-                ApplicationShellEffect.NavigateToTopLevelDestination(intent.destination),
-            )
         }
     }
 

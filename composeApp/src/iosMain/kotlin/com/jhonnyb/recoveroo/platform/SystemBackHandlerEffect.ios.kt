@@ -3,7 +3,7 @@ package com.jhonnyb.recoveroo.platform
 import androidx.compose.runtime.Composable
 
 @Composable
-actual fun PlayerBackHandlerEffect(
+actual fun SystemBackHandlerEffect(
     enabled: Boolean,
     onBack: () -> Unit,
 ) {

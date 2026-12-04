@@ -105,7 +105,7 @@ class ApplicationShellViewModelTest {
     }
 
     @Test
-    fun reselectingCurrentDestinationSuppressesDuplicateNavigationEffect() = runTest {
+    fun selectingTopLevelDestinationsUpdatesStateDirectlyWithoutBuildingNavStackEffects() = runTest {
         val viewModel = ApplicationShellViewModel(
             userPreferencesRepository = FakeUserPreferencesRepository(),
             exerciseCatalogRepository = FakeExerciseCatalogRepository(),
@@ -116,24 +116,26 @@ class ApplicationShellViewModelTest {
         }
 
         viewModel.onIntent(
+            ApplicationShellIntent.SelectTopLevelDestination(TopLevelDestination.PROGRESS),
+        )
+        assertEquals(TopLevelDestination.PROGRESS, viewModel.state.value.selectedDestination)
+
+        viewModel.onIntent(
+            ApplicationShellIntent.SelectTopLevelDestination(TopLevelDestination.ROUTINES),
+        )
+        assertEquals(TopLevelDestination.ROUTINES, viewModel.state.value.selectedDestination)
+
+        // Back from any non-Today tab routes straight back to Today, and re-selecting Routines still works.
+        viewModel.onIntent(
             ApplicationShellIntent.SelectTopLevelDestination(TopLevelDestination.TODAY),
         )
-        assertTrue(emittedEffects.isEmpty())
+        assertEquals(TopLevelDestination.TODAY, viewModel.state.value.selectedDestination)
 
         viewModel.onIntent(
             ApplicationShellIntent.SelectTopLevelDestination(TopLevelDestination.ROUTINES),
         )
-        viewModel.onIntent(
-            ApplicationShellIntent.SelectTopLevelDestination(TopLevelDestination.ROUTINES),
-        )
-
         assertEquals(TopLevelDestination.ROUTINES, viewModel.state.value.selectedDestination)
-        assertEquals(
-            listOf<ApplicationShellEffect>(
-                ApplicationShellEffect.NavigateToTopLevelDestination(TopLevelDestination.ROUTINES),
-            ),
-            emittedEffects,
-        )
+        assertTrue(emittedEffects.isEmpty())
     }
 
     @Test

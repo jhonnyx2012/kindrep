@@ -87,10 +87,12 @@ fun ExerciseLibraryPickerScreen(
     modifier: Modifier = Modifier,
 ) {
     val adaptiveLayout = LocalAdaptiveWindowLayout.current
+    val palette = LocalAppPalette.current
 
     Box(
         modifier = modifier
             .fillMaxSize()
+            .background(palette.canvas)
             .safeDrawingPadding(),
         contentAlignment = Alignment.TopCenter,
     ) {

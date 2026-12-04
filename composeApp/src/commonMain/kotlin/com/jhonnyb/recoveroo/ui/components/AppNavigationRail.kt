@@ -1,5 +1,10 @@
 package com.jhonnyb.recoveroo.ui.components
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -23,9 +28,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -37,6 +47,10 @@ import com.jhonnyb.recoveroo.ui.theme.AppTheme
 import com.jhonnyb.recoveroo.ui.theme.LocalAppPalette
 import org.jetbrains.compose.resources.stringResource
 
+private val RailItemSpacing = 10.dp
+private val RailActivePillCornerRadius = 14.dp
+private const val RAIL_CONTENT_COLOR_DURATION_MS = 220
+
 @Composable
 fun AppNavigationRail(
     selectedDestination: TopLevelDestination,
@@ -45,6 +59,15 @@ fun AppNavigationRail(
     modifier: Modifier = Modifier,
 ) {
     val palette = LocalAppPalette.current
+    val tabCount = TopLevelDestination.entries.size
+    val animatedSelectedIndex = animateFloatAsState(
+        targetValue = selectedDestination.ordinal.toFloat(),
+        animationSpec = spring(
+            dampingRatio = 0.78f,
+            stiffness = Spring.StiffnessMediumLow,
+        ),
+        label = "NavigationRailIndicatorOffset",
+    )
 
     Surface(
         modifier = modifier.fillMaxHeight(),
@@ -52,7 +75,7 @@ fun AppNavigationRail(
         tonalElevation = 0.dp,
     ) {
         Row(modifier = Modifier.fillMaxHeight()) {
-            Column(
+            Box(
                 modifier = Modifier
                     .fillMaxHeight()
                     .windowInsetsPadding(
@@ -63,15 +86,33 @@ fun AppNavigationRail(
                     .width(railWidth)
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 10.dp, vertical = 20.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                TopLevelDestination.entries.forEach { destination ->
-                    NavigationRailItemPill(
-                        destination = destination,
-                        isSelected = destination == selectedDestination,
-                        onSelect = { onSelectDestination(destination) },
-                    )
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .drawBehind {
+                            if (tabCount <= 0) return@drawBehind
+                            val spacingPx = RailItemSpacing.toPx()
+                            val pillHeight = (size.height - spacingPx * (tabCount - 1)) / tabCount
+                            val pillTop = animatedSelectedIndex.value * (pillHeight + spacingPx)
+                            val cornerRadiusPx = RailActivePillCornerRadius.toPx()
+                            drawRoundRect(
+                                color = palette.primary,
+                                topLeft = Offset(x = 0f, y = pillTop),
+                                size = Size(width = size.width, height = pillHeight),
+                                cornerRadius = CornerRadius(cornerRadiusPx, cornerRadiusPx),
+                            )
+                        },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(RailItemSpacing),
+                ) {
+                    TopLevelDestination.entries.forEach { destination ->
+                        NavigationRailItemPill(
+                            destination = destination,
+                            isSelected = destination == selectedDestination,
+                            onSelect = { onSelectDestination(destination) },
+                        )
+                    }
                 }
             }
             NavigationRailEndBorder(borderColor = palette.border)
@@ -86,14 +127,16 @@ private fun NavigationRailItemPill(
     onSelect: () -> Unit,
 ) {
     val palette = LocalAppPalette.current
-    val pillBackgroundColor = if (isSelected) palette.primary else Color.Transparent
-    val contentColor = if (isSelected) palette.onPrimary else palette.textMuted
+    val contentColor by animateColorAsState(
+        targetValue = if (isSelected) palette.onPrimary else palette.textMuted,
+        animationSpec = tween(durationMillis = RAIL_CONTENT_COLOR_DURATION_MS),
+        label = "NavigationRailTabContentColor",
+    )
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(pillBackgroundColor)
+            .clip(RoundedCornerShape(RailActivePillCornerRadius))
             .clickable(onClick = onSelect)
             .padding(vertical = 12.dp, horizontal = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,

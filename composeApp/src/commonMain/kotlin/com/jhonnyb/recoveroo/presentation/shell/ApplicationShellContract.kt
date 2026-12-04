@@ -23,6 +23,5 @@ sealed interface ApplicationShellIntent {
 
 sealed interface ApplicationShellEffect {
     data object NavigateToTodayAfterOnboarding : ApplicationShellEffect
-    data class NavigateToTopLevelDestination(val destination: TopLevelDestination) : ApplicationShellEffect
     data class NavigateToGuidedSession(val routineIdentifier: String) : ApplicationShellEffect
 }

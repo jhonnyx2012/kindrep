@@ -66,7 +66,7 @@ import com.jhonnyb.recoveroo.generated.resources.player_error_go_back_action
 import com.jhonnyb.recoveroo.generated.resources.player_error_not_found_body
 import com.jhonnyb.recoveroo.generated.resources.player_error_not_found_title
 import com.jhonnyb.recoveroo.platform.LoopingExerciseVideo
-import com.jhonnyb.recoveroo.platform.PlayerBackHandlerEffect
+import com.jhonnyb.recoveroo.platform.SystemBackHandlerEffect
 import com.jhonnyb.recoveroo.presentation.player.GuidedPlayerMode
 import com.jhonnyb.recoveroo.presentation.player.GuidedSessionLoadError
 import com.jhonnyb.recoveroo.presentation.player.GuidedSessionPlayerIntent
@@ -134,7 +134,7 @@ fun GuidedSessionPlayerScreen(
         GuidedPlayerMode.ACTIVE -> 0
     }
 
-    PlayerBackHandlerEffect(enabled = true) {
+    SystemBackHandlerEffect(enabled = true) {
         when {
             state.isInfoSheetVisible -> onIntent(GuidedSessionPlayerIntent.DismissInfoSheet)
             state.isExitConfirmationVisible -> onIntent(GuidedSessionPlayerIntent.DismissExitConfirmation)

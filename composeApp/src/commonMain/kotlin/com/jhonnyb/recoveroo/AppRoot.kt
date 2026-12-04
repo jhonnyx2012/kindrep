@@ -13,7 +13,6 @@ import androidx.navigation.compose.rememberNavController
 import com.jhonnyb.recoveroo.domain.model.ThemePreference
 import com.jhonnyb.recoveroo.navigation.AppDestination
 import com.jhonnyb.recoveroo.navigation.AppNavigationHost
-import com.jhonnyb.recoveroo.navigation.TopLevelDestination
 import com.jhonnyb.recoveroo.presentation.shell.ApplicationShellEffect
 import com.jhonnyb.recoveroo.presentation.shell.ApplicationShellIntent
 import com.jhonnyb.recoveroo.presentation.shell.ApplicationShellViewModel
@@ -76,19 +75,8 @@ private fun ObserveShellEffects(
         shellViewModel.effects.collect { effect ->
             when (effect) {
                 ApplicationShellEffect.NavigateToTodayAfterOnboarding -> {
-                    navigationController.navigate(AppDestination.Today) {
+                    navigationController.navigate(AppDestination.MainTabs) {
                         popUpTo(AppDestination.Welcome) { inclusive = true }
-                    }
-                }
-
-                is ApplicationShellEffect.NavigateToTopLevelDestination -> {
-                    val targetRoute = when (effect.destination) {
-                        TopLevelDestination.TODAY -> AppDestination.Today
-                        TopLevelDestination.ROUTINES -> AppDestination.Routines
-                        TopLevelDestination.PROGRESS -> AppDestination.Progress
-                    }
-                    navigationController.navigate(targetRoute) {
-                        launchSingleTop = true
                     }
                 }
 
