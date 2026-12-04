@@ -27,11 +27,17 @@ import platform.Foundation.NSBundle
 import platform.Foundation.NSData
 import platform.Foundation.NSError
 import platform.Foundation.NSLocale
+import platform.Foundation.NSThread
 import platform.Foundation.NSURL
 import platform.Foundation.currentLocale
 import platform.Foundation.dataWithBytes
 import platform.Foundation.languageCode
+import platform.darwin.DISPATCH_TIME_NOW
 import platform.darwin.NSObject
+import platform.darwin.dispatch_after
+import platform.darwin.dispatch_async
+import platform.darwin.dispatch_get_main_queue
+import platform.darwin.dispatch_time
 
 @OptIn(ExperimentalForeignApi::class)
 class AppleAudioCueService : AudioCueService {
@@ -44,6 +50,7 @@ class AppleAudioCueService : AudioCueService {
     private var speechGeneration: Long = 0L
     private var isChimeActive: Boolean = false
     private var isSpeechActive: Boolean = false
+    private var pendingSpeech: PendingSpeech? = null
 
     private val speechSynthesizer: AVSpeechSynthesizer = AVSpeechSynthesizer()
     private var speechDelegate: SpeechCompletionDelegate? = null
@@ -68,6 +75,20 @@ class AppleAudioCueService : AudioCueService {
         val normalizedSpeech = spokenText?.trim()?.takeIf { it.isNotEmpty() }
         if (normalizedKey.isEmpty() && normalizedSpeech == null) return
 
+        runOnMainQueue {
+            playCueOnMainQueue(
+                normalizedKey = normalizedKey,
+                normalizedSpeech = normalizedSpeech,
+                voiceId = voiceId,
+            )
+        }
+    }
+
+    private fun playCueOnMainQueue(
+        normalizedKey: String,
+        normalizedSpeech: String?,
+        voiceId: String?,
+    ) {
         val chimeToken = if (normalizedKey.isNotEmpty()) ++chimeGeneration else -1L
         val speechToken = if (normalizedSpeech != null) ++speechGeneration else -1L
 
@@ -76,48 +97,58 @@ class AppleAudioCueService : AudioCueService {
             isChimeActive = true
         }
         if (normalizedSpeech != null) {
+            pendingSpeech = PendingSpeech(
+                text = normalizedSpeech,
+                voiceId = voiceId,
+                token = speechToken,
+            )
             stopActiveSpeechOnly()
             isSpeechActive = true
             setAmbientDucked(ducked = true)
             configureAndActivateDuckingSession()
-        } else if (!isSpeechActive) {
-            configureAmbientSession()
+        } else {
+            flushPendingSpeechIfCurrent()
+            if (!isSpeechActive) {
+                configureAmbientSession()
+            }
         }
 
-        val onChimeFinished: () -> Unit = {
-            if (chimeToken != -1L && chimeGeneration == chimeToken) {
-                isChimeActive = false
-            }
-            if (normalizedSpeech != null && speechGeneration == speechToken) {
-                speakUtterance(
-                    text = normalizedSpeech,
-                    voiceId = voiceId,
-                    token = speechToken,
-                )
-            } else {
-                restoreAudioSessionIfIdle()
+        var hasCompletedChime = false
+        val completeChimeOnce: () -> Unit = {
+            if (!hasCompletedChime) {
+                hasCompletedChime = true
+                if (chimeToken != -1L && chimeGeneration == chimeToken) {
+                    activePlayer?.delegate = null
+                    activePlayer = null
+                    activeDelegate = null
+                    isChimeActive = false
+                }
+                if (normalizedSpeech != null && speechGeneration == speechToken) {
+                    flushPendingSpeechIfCurrent()
+                } else {
+                    restoreAudioSessionIfIdle()
+                }
             }
         }
 
         if (normalizedKey.isEmpty()) {
-            onChimeFinished()
+            completeChimeOnce()
             return
         }
 
         val player = createPlayerForBundledAsset(normalizedKey)
             ?: createPlayerForSynthesizedCue(normalizedKey)
         if (player == null) {
-            onChimeFinished()
+            completeChimeOnce()
             return
         }
 
         val delegate = PlaybackCompletionDelegate(
-            onFinished = { finishedPlayer ->
-                if (activePlayer === finishedPlayer) {
-                    activePlayer?.delegate = null
-                    activePlayer = null
-                    activeDelegate = null
-                    onChimeFinished()
+            onFinished = {
+                runOnMainQueue {
+                    if (chimeGeneration == chimeToken) {
+                        completeChimeOnce()
+                    }
                 }
             },
         )
@@ -125,10 +156,26 @@ class AppleAudioCueService : AudioCueService {
         activeDelegate = delegate
         player.delegate = delegate
         player.prepareToPlay()
+        val expectedDurationSeconds = player.duration.takeIf { it > 0.0 } ?: DEFAULT_CHIME_DURATION_SECONDS
         if (!player.play()) {
             activePlayer = null
             activeDelegate = null
-            onChimeFinished()
+            completeChimeOnce()
+            return
+        }
+
+        // Fallback timer ensures chime-to-speech handoff always fires even if
+        // AVAudioPlayer's delegate callback is delayed or skipped for in-memory WAV data.
+        val fallbackDelayNanos = ((expectedDurationSeconds + CHIME_COMPLETION_BUFFER_SECONDS) * NANOSECONDS_PER_SECOND)
+            .toLong()
+            .coerceAtLeast(MIN_CHIME_FALLBACK_NANOSECONDS)
+        dispatch_after(
+            dispatch_time(DISPATCH_TIME_NOW, fallbackDelayNanos),
+            dispatch_get_main_queue(),
+        ) {
+            if (chimeGeneration == chimeToken) {
+                completeChimeOnce()
+            }
         }
     }
 
@@ -139,16 +186,19 @@ class AppleAudioCueService : AudioCueService {
         val normalizedSpeech = sampleText.trim()
         if (normalizedSpeech.isEmpty()) return
 
-        val token = ++speechGeneration
-        stopActiveSpeechOnly()
-        isSpeechActive = true
-        setAmbientDucked(ducked = true)
-        configureAndActivateDuckingSession()
-        speakUtterance(
-            text = normalizedSpeech,
-            voiceId = voiceId,
-            token = token,
-        )
+        runOnMainQueue {
+            val token = ++speechGeneration
+            pendingSpeech = null
+            stopActiveSpeechOnly()
+            isSpeechActive = true
+            setAmbientDucked(ducked = true)
+            configureAndActivateDuckingSession()
+            speakUtterance(
+                text = normalizedSpeech,
+                voiceId = voiceId,
+                token = token,
+            )
+        }
     }
 
     override suspend fun getAvailableVoices(): List<VoiceOption> {
@@ -182,6 +232,12 @@ class AppleAudioCueService : AudioCueService {
     }
 
     override fun setAmbientPlaybackEnabled(enabled: Boolean) {
+        runOnMainQueue {
+            setAmbientPlaybackEnabledOnMainQueue(enabled)
+        }
+    }
+
+    private fun setAmbientPlaybackEnabledOnMainQueue(enabled: Boolean) {
         if (isAmbientRequested == enabled && (ambientPlayer != null || !enabled)) {
             return
         }
@@ -213,13 +269,35 @@ class AppleAudioCueService : AudioCueService {
     }
 
     override fun release() {
-        ++chimeGeneration
-        ++speechGeneration
-        isAmbientRequested = false
-        stopActiveChimeOnly()
-        stopActiveSpeechOnly()
-        stopAmbientPlayer()
-        deactivateAudioSession()
+        runOnMainQueue {
+            ++chimeGeneration
+            ++speechGeneration
+            pendingSpeech = null
+            isAmbientRequested = false
+            stopActiveChimeOnly()
+            stopActiveSpeechOnly()
+            stopAmbientPlayer()
+            deactivateAudioSession()
+        }
+    }
+
+    private fun flushPendingSpeechIfCurrent() {
+        val queued = pendingSpeech ?: return
+        pendingSpeech = null
+        if (speechGeneration != queued.token) return
+        speakUtterance(
+            text = queued.text,
+            voiceId = queued.voiceId,
+            token = queued.token,
+        )
+    }
+
+    private fun runOnMainQueue(block: () -> Unit) {
+        if (NSThread.isMainThread) {
+            block()
+        } else {
+            dispatch_async(dispatch_get_main_queue(), block)
+        }
     }
 
     private fun speakUtterance(
@@ -234,7 +312,9 @@ class AppleAudioCueService : AudioCueService {
 
         val delegate = SpeechCompletionDelegate(
             onFinished = {
-                finishSpeechIfCurrent(token)
+                runOnMainQueue {
+                    finishSpeechIfCurrent(token)
+                }
             },
         )
         speechDelegate = delegate
@@ -422,14 +502,14 @@ class AppleAudioCueService : AudioCueService {
     }
 
     private class PlaybackCompletionDelegate(
-        private val onFinished: (AVAudioPlayer) -> Unit,
+        private val onFinished: () -> Unit,
     ) : NSObject(), AVAudioPlayerDelegateProtocol {
         override fun audioPlayerDidFinishPlaying(player: AVAudioPlayer, successfully: Boolean) {
-            onFinished(player)
+            onFinished()
         }
 
         override fun audioPlayerDecodeErrorDidOccur(player: AVAudioPlayer, error: NSError?) {
-            onFinished(player)
+            onFinished()
         }
     }
 
@@ -453,9 +533,19 @@ class AppleAudioCueService : AudioCueService {
         }
     }
 
+    private data class PendingSpeech(
+        val text: String,
+        val voiceId: String?,
+        val token: Long,
+    )
+
     private companion object {
         const val AUDIO_BUNDLE_DIRECTORY = "audio"
         const val PREFERRED_DEFAULT_VOICE_NAME = "Evan"
+        const val DEFAULT_CHIME_DURATION_SECONDS = 0.48
+        const val CHIME_COMPLETION_BUFFER_SECONDS = 0.06
+        const val NANOSECONDS_PER_SECOND = 1_000_000_000L
+        const val MIN_CHIME_FALLBACK_NANOSECONDS = 120_000_000L
         const val AMBIENT_NORMAL_GAIN = 1.0f
         const val AMBIENT_DUCKED_GAIN = 0.28f
         const val AMBIENT_DUCK_FADE_SECONDS = 0.08
