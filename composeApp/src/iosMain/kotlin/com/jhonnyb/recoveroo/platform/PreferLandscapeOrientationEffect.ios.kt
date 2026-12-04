@@ -10,7 +10,9 @@ actual fun PreferLandscapeOrientationEffect() {
 
     DisposableEffect(Unit) {
         IosOrientationController.requestLandscape()
+        IosImmersiveModeController.enterImmersivePlayer()
         onDispose {
+            IosImmersiveModeController.exitImmersivePlayer()
             IosOrientationController.restoreNaturalOrientation()
         }
     }
