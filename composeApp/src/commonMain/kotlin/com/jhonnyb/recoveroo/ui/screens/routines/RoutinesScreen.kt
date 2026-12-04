@@ -402,8 +402,8 @@ private fun RoutinesEmptyStateCard(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             CompanionFigure(
-                pose = CompanionPose.TodayCompanion,
-                modifier = Modifier.size(width = 128.dp, height = 96.dp),
+                pose = CompanionPose.Empty,
+                modifier = Modifier.size(width = 152.dp, height = 122.dp),
             )
             Text(
                 text = stringResource(Res.string.routines_empty_title),

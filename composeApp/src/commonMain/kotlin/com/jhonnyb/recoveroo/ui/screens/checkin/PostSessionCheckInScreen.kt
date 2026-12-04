@@ -89,7 +89,7 @@ private fun CheckInCelebrationHeader(
     ) {
         CompanionFigure(
             pose = CompanionPose.Celebration,
-            modifier = Modifier.size(width = 200.dp, height = 150.dp),
+            modifier = Modifier.size(width = 216.dp, height = 174.dp),
         )
         Spacer(Modifier.height(12.dp))
         Text(

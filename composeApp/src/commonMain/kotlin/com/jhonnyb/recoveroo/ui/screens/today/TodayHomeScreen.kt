@@ -366,8 +366,8 @@ private fun TodayEmptyStateCard(
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             CompanionFigure(
-                pose = CompanionPose.Welcome,
-                modifier = Modifier.size(width = 160.dp, height = 120.dp),
+                pose = CompanionPose.Empty,
+                modifier = Modifier.size(width = 172.dp, height = 138.dp),
             )
             Text(
                 text = stringResource(Res.string.today_empty_title),

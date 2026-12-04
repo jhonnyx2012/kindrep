@@ -157,13 +157,16 @@ private fun CompanionMessageRow(
 
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         CompanionFigure(
             pose = CompanionPose.TodayCompanion,
-            modifier = Modifier.size(width = 96.dp, height = 72.dp),
+            modifier = Modifier.size(width = 96.dp, height = 88.dp),
         )
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
             Text(
                 text = titleText,
                 style = MaterialTheme.typography.titleMedium,
