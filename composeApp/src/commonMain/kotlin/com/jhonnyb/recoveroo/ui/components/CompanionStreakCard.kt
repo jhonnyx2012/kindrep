@@ -19,7 +19,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.jhonnyb.recoveroo.domain.model.WeekDayStatus
@@ -56,9 +58,12 @@ fun CompanionStreakCard(
     remainingSessionsToday: Int,
     isAllDoneToday: Boolean,
     weekDayStatuses: List<WeekDayStatus>,
+    isExpandedSidePanel: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val palette = LocalAppPalette.current
+    val cardPadding = if (isExpandedSidePanel) 20.dp else 16.dp
+    val sectionSpacing = 14.dp
 
     Surface(
         shape = RoundedCornerShape(14.dp),
@@ -67,13 +72,20 @@ fun CompanionStreakCard(
         modifier = modifier.fillMaxWidth(),
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+            modifier = Modifier.padding(cardPadding),
+            verticalArrangement = Arrangement.spacedBy(sectionSpacing),
         ) {
-            CompanionMessageRow(
-                remainingSessionsToday = remainingSessionsToday,
-                isAllDoneToday = isAllDoneToday,
-            )
+            if (isExpandedSidePanel) {
+                CompanionExpandedHeroBlock(
+                    remainingSessionsToday = remainingSessionsToday,
+                    isAllDoneToday = isAllDoneToday,
+                )
+            } else {
+                CompanionMessageRow(
+                    remainingSessionsToday = remainingSessionsToday,
+                    isAllDoneToday = isAllDoneToday,
+                )
+            }
             if (weekDayStatuses.size == WeekDayShortLabels.size) {
                 Box(
                     modifier = Modifier
@@ -81,8 +93,52 @@ fun CompanionStreakCard(
                         .height(1.dp)
                         .background(palette.border),
                 )
-                WeeklyConsistencyDotRow(weekDayStatuses = weekDayStatuses)
+                WeeklyConsistencyDotRow(
+                    weekDayStatuses = weekDayStatuses,
+                    dotSize = if (isExpandedSidePanel) 16.dp else 14.dp,
+                )
             }
+        }
+    }
+}
+
+@Composable
+private fun CompanionExpandedHeroBlock(
+    remainingSessionsToday: Int,
+    isAllDoneToday: Boolean,
+) {
+    val palette = LocalAppPalette.current
+    val titleText = companionStatusTitle(
+        remainingSessionsToday = remainingSessionsToday,
+        isAllDoneToday = isAllDoneToday,
+    )
+    val subtitleText = companionStatusSubtitle(isAllDoneToday = isAllDoneToday)
+
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        CompanionFigure(
+            pose = CompanionPose.TodayCompanion,
+            modifier = Modifier.size(width = 164.dp, height = 122.dp),
+        )
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(
+                text = titleText,
+                style = MaterialTheme.typography.titleLarge,
+                color = palette.textPrimary,
+                textAlign = TextAlign.Center,
+            )
+            Text(
+                text = subtitleText,
+                style = MaterialTheme.typography.bodyMedium,
+                color = palette.textMuted,
+                textAlign = TextAlign.Center,
+            )
         }
     }
 }
@@ -93,18 +149,11 @@ private fun CompanionMessageRow(
     isAllDoneToday: Boolean,
 ) {
     val palette = LocalAppPalette.current
-    val titleText = when {
-        isAllDoneToday -> stringResource(Res.string.today_companion_all_done_title)
-        remainingSessionsToday <= 1 -> stringResource(Res.string.today_companion_title)
-        else -> stringResource(Res.string.today_companion_title_plural, remainingSessionsToday)
-    }
-    val subtitleText = stringResource(
-        if (isAllDoneToday) {
-            Res.string.today_companion_all_done_subtitle
-        } else {
-            Res.string.today_companion_subtitle
-        },
+    val titleText = companionStatusTitle(
+        remainingSessionsToday = remainingSessionsToday,
+        isAllDoneToday = isAllDoneToday,
     )
+    val subtitleText = companionStatusSubtitle(isAllDoneToday = isAllDoneToday)
 
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -130,7 +179,29 @@ private fun CompanionMessageRow(
 }
 
 @Composable
-private fun WeeklyConsistencyDotRow(weekDayStatuses: List<WeekDayStatus>) {
+private fun companionStatusTitle(
+    remainingSessionsToday: Int,
+    isAllDoneToday: Boolean,
+): String = when {
+    isAllDoneToday -> stringResource(Res.string.today_companion_all_done_title)
+    remainingSessionsToday <= 1 -> stringResource(Res.string.today_companion_title)
+    else -> stringResource(Res.string.today_companion_title_plural, remainingSessionsToday)
+}
+
+@Composable
+private fun companionStatusSubtitle(isAllDoneToday: Boolean): String = stringResource(
+    if (isAllDoneToday) {
+        Res.string.today_companion_all_done_subtitle
+    } else {
+        Res.string.today_companion_subtitle
+    },
+)
+
+@Composable
+private fun WeeklyConsistencyDotRow(
+    weekDayStatuses: List<WeekDayStatus>,
+    dotSize: Dp,
+) {
     val palette = LocalAppPalette.current
 
     Row(
@@ -146,7 +217,7 @@ private fun WeeklyConsistencyDotRow(weekDayStatuses: List<WeekDayStatus>) {
             }
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(7.dp),
             ) {
                 Text(
                     text = stringResource(labelRes),
@@ -155,7 +226,7 @@ private fun WeeklyConsistencyDotRow(weekDayStatuses: List<WeekDayStatus>) {
                 )
                 Box(
                     modifier = Modifier
-                        .size(14.dp)
+                        .size(dotSize)
                         .clip(CircleShape)
                         .background(dotColor),
                 )
@@ -164,13 +235,14 @@ private fun WeeklyConsistencyDotRow(weekDayStatuses: List<WeekDayStatus>) {
     }
 }
 
-@Preview
+@Preview(widthDp = 380)
 @Composable
 private fun CompanionStreakCardPreview() {
     AppTheme {
         CompanionStreakCard(
             remainingSessionsToday = 1,
             isAllDoneToday = false,
+            isExpandedSidePanel = true,
             weekDayStatuses = listOf(
                 WeekDayStatus.COMPLETED,
                 WeekDayStatus.COMPLETED,

@@ -139,6 +139,7 @@ private fun TodayExpandedTwoPaneLayout(
                         remainingSessionsToday = state.remainingSessionsToday,
                         isAllDoneToday = state.phase == TodayScreenPhase.ALL_DONE_TODAY,
                         weekDayStatuses = state.weekDayStatuses,
+                        isExpandedSidePanel = true,
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
