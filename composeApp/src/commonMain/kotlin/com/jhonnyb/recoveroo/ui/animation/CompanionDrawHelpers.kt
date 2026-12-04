@@ -140,8 +140,9 @@ internal fun evaluateCompanionFrame(
         -> -primaryWave * 2.8f
     }
 
-    val blinkClosed = (pose == CompanionPose.Welcome || pose == CompanionPose.Empty) &&
-        abs(phaseRadians - 4.7f) < 0.22f
+    val blinkHalfWindow = if (pose == CompanionPose.TodayCompanion) 0.16f else 0.22f
+    val blinkClosed = pose != CompanionPose.Celebration &&
+        abs(phaseRadians - 4.7f) < blinkHalfWindow
 
     val leftShoulder: Offset
     val leftElbow: Offset
@@ -513,14 +514,6 @@ private fun DrawScope.drawFacialFeatures(
     val eyeY = -2.8f
     paths.face.reset()
     when (pose) {
-        CompanionPose.TodayCompanion -> {
-            paths.face.moveTo(-10.2f, eyeY + 0.8f)
-            paths.face.quadraticTo(-7.5f, eyeY - 2.1f, -4.8f, eyeY + 0.8f)
-            paths.face.moveTo(4.8f, eyeY + 0.8f)
-            paths.face.quadraticTo(7.5f, eyeY - 2.1f, 10.2f, eyeY + 0.8f)
-            drawPath(path = paths.face, color = FeatureInk, style = EyeArcStroke)
-        }
-
         CompanionPose.Celebration -> {
             paths.face.moveTo(-10.5f, eyeY + 1.0f)
             paths.face.quadraticTo(-7.5f, eyeY - 3.1f, -4.5f, eyeY + 1.0f)
@@ -530,6 +523,7 @@ private fun DrawScope.drawFacialFeatures(
         }
 
         CompanionPose.Welcome,
+        CompanionPose.TodayCompanion,
         CompanionPose.Empty,
         -> {
             if (frame.blinkClosed) {
