@@ -1,25 +1,15 @@
 package com.jhonnyb.recoveroo.ui.components
 
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -29,26 +19,18 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.launch
 import com.jhonnyb.recoveroo.domain.model.RoutineOverview
 import com.jhonnyb.recoveroo.generated.resources.Res
 import com.jhonnyb.recoveroo.generated.resources.player_break_add_five_seconds
 import com.jhonnyb.recoveroo.generated.resources.player_break_label
 import com.jhonnyb.recoveroo.generated.resources.player_break_meta_format
 import com.jhonnyb.recoveroo.generated.resources.player_break_meta_single_set_format
-import com.jhonnyb.recoveroo.generated.resources.player_break_seconds_format
 import com.jhonnyb.recoveroo.generated.resources.player_break_skip_action
 import com.jhonnyb.recoveroo.generated.resources.player_up_next_badge
 import com.jhonnyb.recoveroo.presentation.player.GuidedPlayerMode
@@ -62,13 +44,12 @@ import com.jhonnyb.recoveroo.ui.theme.AppTheme
 import com.jhonnyb.recoveroo.ui.theme.LocalAppPalette
 import org.jetbrains.compose.resources.stringResource
 
-private val UpNextBreakRingStroke = Stroke(width = 6f, cap = StrokeCap.Round)
-
 @Composable
 fun UpNextBreakPanel(
     state: GuidedSessionPlayerState,
     exerciseCopy: ExerciseCopyResources,
     onIntent: (GuidedSessionPlayerIntent) -> Unit,
+    remainingSecondsProvider: () -> Float = { state.remainingBreakSeconds.toFloat() },
     adaptiveMetrics: PlayerAdaptiveMetrics = PlayerAdaptiveMetrics.CompactDefault,
     modifier: Modifier = Modifier,
 ) {
@@ -91,10 +72,13 @@ fun UpNextBreakPanel(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            BreakCountdownRing(
-                remainingSeconds = state.remainingBreakSeconds,
-                progressFraction = state.breakProgressFraction,
-                adaptiveMetrics = adaptiveMetrics,
+            CountdownRing(
+                remainingSecondsProvider = remainingSecondsProvider,
+                totalDurationSeconds = state.totalBreakSeconds.toFloat(),
+                ringSize = adaptiveMetrics.upNextRingSize,
+                numberFontSize = adaptiveMetrics.upNextRingNumberFontSize,
+                label = stringResource(Res.string.player_break_label),
+                labelFontSize = adaptiveMetrics.upNextRingLabelFontSize,
             )
             Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Text(
@@ -198,103 +182,6 @@ fun UpNextBreakPanel(
                     ),
                 )
             }
-        }
-    }
-}
-
-@Composable
-private fun BreakCountdownRing(
-    remainingSeconds: Int,
-    progressFraction: Float,
-    adaptiveMetrics: PlayerAdaptiveMetrics,
-) {
-    val palette = LocalAppPalette.current
-    val isFinalThreeSeconds = remainingSeconds in 1..3
-    val ringColor by animateColorAsState(
-        targetValue = if (isFinalThreeSeconds) palette.secondary else palette.primary,
-        animationSpec = tween(260),
-        label = "BreakRingColor",
-    )
-    val animatedProgress by animateFloatAsState(
-        targetValue = progressFraction,
-        animationSpec = tween(durationMillis = 960, easing = LinearEasing),
-        label = "BreakRingProgress",
-    )
-    val beatPulseAnimatable = remember { Animatable(1f) }
-    val beatPopAnimatable = remember { Animatable(1f) }
-    LaunchedEffect(remainingSeconds) {
-        if (remainingSeconds in 1..3) {
-            beatPulseAnimatable.snapTo(0f)
-            beatPopAnimatable.snapTo(1.08f)
-            launch {
-                beatPulseAnimatable.animateTo(
-                    targetValue = 1f,
-                    animationSpec = tween(durationMillis = 880, easing = FastOutSlowInEasing),
-                )
-            }
-            beatPopAnimatable.animateTo(
-                targetValue = 1f,
-                animationSpec = tween(durationMillis = 360, easing = FastOutSlowInEasing),
-            )
-        } else {
-            beatPulseAnimatable.snapTo(1f)
-            beatPopAnimatable.snapTo(1f)
-        }
-    }
-
-    Box(
-        modifier = Modifier
-            .size(adaptiveMetrics.upNextRingSize)
-            .graphicsLayer {
-                val scale = beatPopAnimatable.value
-                scaleX = scale
-                scaleY = scale
-            },
-        contentAlignment = Alignment.Center,
-    ) {
-        if (isFinalThreeSeconds) {
-            Canvas(modifier = Modifier.fillMaxSize()) {
-                val pulseProgress = beatPulseAnimatable.value
-                if (pulseProgress < 0.99f) {
-                    val baseRadius = size.minDimension / 2f
-                    val pulseRadius = baseRadius + 10.dp.toPx() * pulseProgress
-                    drawCircle(
-                        color = palette.secondary.copy(alpha = 0.34f * (1f - pulseProgress)),
-                        radius = pulseRadius,
-                    )
-                }
-            }
-        }
-        Canvas(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(5.dp),
-        ) {
-            drawArc(palette.matFill, 0f, 360f, false, style = UpNextBreakRingStroke)
-            drawArc(ringColor, -90f, 360f * (1f - animatedProgress), false, style = UpNextBreakRingStroke)
-        }
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(
-                text = if (isFinalThreeSeconds) {
-                    remainingSeconds.toString()
-                } else {
-                    stringResource(Res.string.player_break_seconds_format, remainingSeconds)
-                },
-                style = MaterialTheme.typography.titleLarge.copy(
-                    fontSize = adaptiveMetrics.upNextRingNumberFontSize,
-                    fontWeight = FontWeight.Bold,
-                    fontFeatureSettings = "tnum",
-                ),
-                color = ringColor,
-            )
-            Text(
-                text = stringResource(Res.string.player_break_label),
-                style = MaterialTheme.typography.labelSmall.copy(
-                    fontSize = adaptiveMetrics.upNextRingLabelFontSize,
-                    fontWeight = FontWeight.Bold,
-                ),
-                color = palette.textMuted,
-            )
         }
     }
 }

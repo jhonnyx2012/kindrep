@@ -177,13 +177,6 @@ data class GuidedSessionPlayerState(
         return (elapsed / total).coerceIn(0f, 1f)
     }
 
-    val breakProgressFraction: Float
-        get() = if (totalBreakSeconds <= 0) {
-            1f
-        } else {
-            (1f - remainingBreakSeconds.toFloat() / totalBreakSeconds.toFloat()).coerceIn(0f, 1f)
-        }
-
     companion object {
         const val DEFAULT_BREAK_SECONDS: Int = 8
         const val SWITCH_SIDES_DURATION_SECONDS: Int = 5

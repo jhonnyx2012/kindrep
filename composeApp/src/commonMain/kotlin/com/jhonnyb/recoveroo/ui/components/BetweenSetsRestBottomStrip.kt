@@ -1,26 +1,16 @@
 package com.jhonnyb.recoveroo.ui.components
 
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -28,21 +18,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.launch
 import com.jhonnyb.recoveroo.domain.model.ExerciseSide
 import com.jhonnyb.recoveroo.domain.model.RoutineOverview
 import com.jhonnyb.recoveroo.generated.resources.Res
@@ -50,7 +33,6 @@ import com.jhonnyb.recoveroo.generated.resources.player_between_sets_rest_subtit
 import com.jhonnyb.recoveroo.generated.resources.player_between_sets_rest_title_format
 import com.jhonnyb.recoveroo.generated.resources.player_between_sets_start_action_format
 import com.jhonnyb.recoveroo.generated.resources.player_break_add_five_seconds
-import com.jhonnyb.recoveroo.generated.resources.player_break_seconds_format
 import com.jhonnyb.recoveroo.generated.resources.player_left_side
 import com.jhonnyb.recoveroo.generated.resources.player_right_side
 import com.jhonnyb.recoveroo.generated.resources.player_switch_sides_countdown
@@ -64,20 +46,19 @@ import com.jhonnyb.recoveroo.ui.theme.AppTheme
 import com.jhonnyb.recoveroo.ui.theme.LocalAppPalette
 import org.jetbrains.compose.resources.stringResource
 
-private val TransitionStripRingStroke = Stroke(width = 5.0f, cap = StrokeCap.Round)
-
 @Composable
 fun BetweenSetsRestBottomStrip(
     state: GuidedSessionPlayerState,
     onIntent: (GuidedSessionPlayerIntent) -> Unit,
+    remainingSecondsProvider: () -> Float = { state.remainingBreakSeconds.toFloat() },
     adaptiveMetrics: PlayerAdaptiveMetrics = PlayerAdaptiveMetrics.CompactDefault,
     modifier: Modifier = Modifier,
 ) {
     val palette = LocalAppPalette.current
 
     PlayerTransitionBottomStrip(
-        remainingSeconds = state.remainingBreakSeconds,
-        progressFraction = state.breakProgressFraction,
+        remainingSecondsProvider = remainingSecondsProvider,
+        totalDurationSeconds = state.totalBreakSeconds.toFloat(),
         accentColor = palette.primary,
         title = stringResource(
             Res.string.player_between_sets_rest_title_format,
@@ -135,6 +116,7 @@ fun BetweenSetsRestBottomStrip(
 fun SwitchSidesBottomStrip(
     state: GuidedSessionPlayerState,
     onStartNextSide: () -> Unit,
+    remainingSecondsProvider: () -> Float = { state.remainingSwitchSidesSeconds.toFloat() },
     adaptiveMetrics: PlayerAdaptiveMetrics = PlayerAdaptiveMetrics.CompactDefault,
     modifier: Modifier = Modifier,
 ) {
@@ -146,13 +128,10 @@ fun SwitchSidesBottomStrip(
             Res.string.player_right_side
         },
     )
-    val totalSwitchSeconds = GuidedSessionPlayerState.SWITCH_SIDES_DURATION_SECONDS.coerceAtLeast(1)
-    val progressFraction = (1f - state.remainingSwitchSidesSeconds.toFloat() / totalSwitchSeconds.toFloat())
-        .coerceIn(0f, 1f)
 
     PlayerTransitionBottomStrip(
-        remainingSeconds = state.remainingSwitchSidesSeconds,
-        progressFraction = progressFraction,
+        remainingSecondsProvider = remainingSecondsProvider,
+        totalDurationSeconds = GuidedSessionPlayerState.SWITCH_SIDES_DURATION_SECONDS.toFloat(),
         accentColor = palette.secondary,
         title = stringResource(Res.string.player_switch_sides_heading, nextSideLabel),
         subtitle = stringResource(
@@ -186,8 +165,8 @@ fun SwitchSidesBottomStrip(
 
 @Composable
 private fun PlayerTransitionBottomStrip(
-    remainingSeconds: Int,
-    progressFraction: Float,
+    remainingSecondsProvider: () -> Float,
+    totalDurationSeconds: Float,
     accentColor: Color,
     title: String,
     subtitle: String,
@@ -196,39 +175,6 @@ private fun PlayerTransitionBottomStrip(
     actions: @Composable RowScope.() -> Unit,
 ) {
     val palette = LocalAppPalette.current
-    val isFinalThreeSeconds = remainingSeconds in 1..3
-    val ringColor by animateColorAsState(
-        targetValue = if (isFinalThreeSeconds) palette.secondary else accentColor,
-        animationSpec = tween(260),
-        label = "TransitionStripRingColor",
-    )
-    val animatedProgress by animateFloatAsState(
-        targetValue = progressFraction,
-        animationSpec = tween(durationMillis = 960, easing = LinearEasing),
-        label = "TransitionStripRingProgress",
-    )
-    val beatPulseAnimatable = remember { Animatable(1f) }
-    val beatPopAnimatable = remember { Animatable(1f) }
-    LaunchedEffect(remainingSeconds) {
-        if (remainingSeconds in 1..3) {
-            beatPulseAnimatable.snapTo(0f)
-            beatPopAnimatable.snapTo(1.10f)
-            launch {
-                beatPulseAnimatable.animateTo(
-                    targetValue = 1f,
-                    animationSpec = tween(durationMillis = 880, easing = FastOutSlowInEasing),
-                )
-            }
-            beatPopAnimatable.animateTo(
-                targetValue = 1f,
-                animationSpec = tween(durationMillis = 360, easing = FastOutSlowInEasing),
-            )
-        } else {
-            beatPulseAnimatable.snapTo(1f)
-            beatPopAnimatable.snapTo(1f)
-        }
-    }
-
     val cardHorizontalPadding = (22f + 8f * adaptiveMetrics.tabletProgress).dp
     val cardVerticalPadding = (16f + 6f * adaptiveMetrics.tabletProgress).dp
     val contentSpacing = (18f + 6f * adaptiveMetrics.tabletProgress).dp
@@ -252,68 +198,15 @@ private fun PlayerTransitionBottomStrip(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(contentSpacing),
         ) {
-            Box(
-                modifier = Modifier
-                    .padding(horizontal = 4.dp, vertical = 2.dp)
-                    .size(adaptiveMetrics.bottomStripRingSize)
-                    .graphicsLayer {
-                        val scale = beatPopAnimatable.value
-                        scaleX = scale
-                        scaleY = scale
-                    },
-                contentAlignment = Alignment.Center,
-            ) {
-                if (isFinalThreeSeconds) {
-                    Canvas(modifier = Modifier.fillMaxSize()) {
-                        val pulseProgress = beatPulseAnimatable.value
-                        if (pulseProgress < 0.99f) {
-                            val baseRadius = size.minDimension / 2f
-                            val pulseRadius = baseRadius + 9.dp.toPx() * pulseProgress
-                            drawCircle(
-                                color = palette.secondary.copy(alpha = 0.34f * (1f - pulseProgress)),
-                                radius = pulseRadius,
-                            )
-                        }
-                    }
-                }
-                Canvas(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(5.dp),
-                ) {
-                    drawArc(
-                        color = palette.matFill,
-                        startAngle = 0f,
-                        sweepAngle = 360f,
-                        useCenter = false,
-                        style = TransitionStripRingStroke,
-                    )
-                    drawArc(
-                        color = ringColor,
-                        startAngle = -90f,
-                        sweepAngle = 360f * (1f - animatedProgress),
-                        useCenter = false,
-                        style = TransitionStripRingStroke,
-                    )
-                }
-                Text(
-                    text = if (isFinalThreeSeconds) {
-                        remainingSeconds.toString()
-                    } else {
-                        stringResource(Res.string.player_break_seconds_format, remainingSeconds)
-                    },
-                    style = MaterialTheme.typography.titleMedium.copy(
-                        fontSize = if (isFinalThreeSeconds) {
-                            adaptiveMetrics.bottomStripRingFontSize * 1.2f
-                        } else {
-                            adaptiveMetrics.bottomStripRingFontSize
-                        },
-                        fontWeight = FontWeight.Bold,
-                        fontFeatureSettings = "tnum",
-                    ),
-                    color = ringColor,
-                )
-            }
+            CountdownRing(
+                remainingSecondsProvider = remainingSecondsProvider,
+                totalDurationSeconds = totalDurationSeconds,
+                ringSize = adaptiveMetrics.bottomStripRingSize,
+                numberFontSize = adaptiveMetrics.bottomStripRingFontSize,
+                finalNumberFontSize = adaptiveMetrics.bottomStripRingFontSize * 1.2f,
+                accentColor = accentColor,
+                modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
+            )
 
             Column(
                 modifier = Modifier.weight(1f),

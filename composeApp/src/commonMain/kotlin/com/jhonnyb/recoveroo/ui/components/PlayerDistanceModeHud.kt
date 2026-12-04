@@ -3,7 +3,6 @@ package com.jhonnyb.recoveroo.ui.components
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
@@ -14,7 +13,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -31,28 +29,22 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.jhonnyb.recoveroo.domain.model.ExercisePhase
 import com.jhonnyb.recoveroo.domain.model.ExerciseSide
 import com.jhonnyb.recoveroo.domain.model.RoutineOverview
 import com.jhonnyb.recoveroo.generated.resources.Res
-import com.jhonnyb.recoveroo.generated.resources.player_break_seconds_format
 import com.jhonnyb.recoveroo.generated.resources.player_hold_seconds_suffix
 import com.jhonnyb.recoveroo.generated.resources.player_left_side
 import com.jhonnyb.recoveroo.generated.resources.player_reps_target_format
@@ -67,14 +59,11 @@ import com.jhonnyb.recoveroo.ui.animation.ExerciseMediaKeys
 import com.jhonnyb.recoveroo.ui.theme.AppTheme
 import com.jhonnyb.recoveroo.ui.theme.LocalAppPalette
 import org.jetbrains.compose.resources.stringResource
-import kotlin.math.ceil
 
 private const val PHASE_DISSOLVE_IN_MILLISECONDS = 950
 private const val PHASE_DISSOLVE_OUT_MILLISECONDS = 750
 private const val REP_ODOMETER_IN_MILLISECONDS = 720
 private const val REP_ODOMETER_OUT_MILLISECONDS = 580
-private const val FINAL_COUNTDOWN_WINDOW_SECONDS = 3.0f
-private val ExerciseCountdownRingStroke = Stroke(width = 5.0f, cap = StrokeCap.Round)
 
 @Composable
 fun ActiveDistanceModeHud(
@@ -300,12 +289,8 @@ private fun ActiveSideCountdownRingSlot(
     adaptiveMetrics: PlayerAdaptiveMetrics,
     modifier: Modifier = Modifier,
 ) {
-    val hasRemainingTime by remember(remainingActiveSideSecondsProvider) {
-        derivedStateOf { remainingActiveSideSecondsProvider() > 0.01f }
-    }
-
     AnimatedVisibility(
-        visible = !isBetweenSetsRest && hasRemainingTime,
+        visible = !isBetweenSetsRest,
         enter = fadeIn(tween(260)),
         exit = fadeOut(tween(220)),
         modifier = modifier.graphicsLayer {
@@ -317,10 +302,12 @@ private fun ActiveSideCountdownRingSlot(
             scaleY = scale
         },
     ) {
-        ExerciseCountdownRing(
+        CountdownRing(
             remainingSecondsProvider = remainingActiveSideSecondsProvider,
             totalDurationSeconds = totalDurationSeconds,
-            adaptiveMetrics = adaptiveMetrics,
+            ringSize = adaptiveMetrics.countdownRingSize,
+            numberFontSize = adaptiveMetrics.countdownRingRegularFontSize,
+            finalNumberFontSize = adaptiveMetrics.countdownRingFinalFontSize,
         )
     }
 }
@@ -430,147 +417,6 @@ private fun RepetitionCounterReadout(
             ),
             color = palette.textMuted,
         )
-    }
-}
-
-@Composable
-private fun ExerciseCountdownRing(
-    remainingSecondsProvider: () -> Float,
-    totalDurationSeconds: Float,
-    adaptiveMetrics: PlayerAdaptiveMetrics,
-    modifier: Modifier = Modifier,
-) {
-    val palette = LocalAppPalette.current
-    val safeTotal = totalDurationSeconds.coerceAtLeast(1f)
-    val isFinalThreeSeconds by remember(remainingSecondsProvider, safeTotal) {
-        derivedStateOf {
-            remainingSecondsProvider().coerceIn(0f, safeTotal) <= FINAL_COUNTDOWN_WINDOW_SECONDS
-        }
-    }
-    val displayedSecond by remember(remainingSecondsProvider, safeTotal) {
-        derivedStateOf {
-            ceil(remainingSecondsProvider().coerceIn(0f, safeTotal)).toInt().coerceAtLeast(1)
-        }
-    }
-
-    val ringScaleState = animateFloatAsState(
-        targetValue = if (isFinalThreeSeconds) 1.12f else 1.0f,
-        animationSpec = tween(durationMillis = 340, easing = FastOutSlowInEasing),
-        label = "ExerciseRingScale",
-    )
-    val arcColor by animateColorAsState(
-        targetValue = if (isFinalThreeSeconds) palette.secondary else palette.primary,
-        animationSpec = tween(durationMillis = 320),
-        label = "ExerciseRingArcColor",
-    )
-    val borderColor by animateColorAsState(
-        targetValue = if (isFinalThreeSeconds) palette.secondary else palette.border,
-        animationSpec = tween(durationMillis = 320),
-        label = "ExerciseRingBorderColor",
-    )
-    val digitColor by animateColorAsState(
-        targetValue = if (isFinalThreeSeconds) palette.secondary else palette.textPrimary,
-        animationSpec = tween(durationMillis = 320),
-        label = "ExerciseRingDigitColor",
-    )
-
-    val beatPulseAnimatable = remember { Animatable(1f) }
-    val beatPopAnimatable = remember { Animatable(1f) }
-    LaunchedEffect(isFinalThreeSeconds, displayedSecond) {
-        if (isFinalThreeSeconds && displayedSecond in 1..3) {
-            beatPulseAnimatable.snapTo(0f)
-            beatPopAnimatable.snapTo(1.10f)
-            launch {
-                beatPulseAnimatable.animateTo(
-                    targetValue = 1f,
-                    animationSpec = tween(durationMillis = 880, easing = FastOutSlowInEasing),
-                )
-            }
-            beatPopAnimatable.animateTo(
-                targetValue = 1f,
-                animationSpec = tween(durationMillis = 360, easing = FastOutSlowInEasing),
-            )
-        } else {
-            beatPulseAnimatable.snapTo(1f)
-            beatPopAnimatable.snapTo(1f)
-        }
-    }
-
-    Box(
-        modifier = modifier
-            .size(adaptiveMetrics.countdownRingSize)
-            .graphicsLayer {
-                val scale = ringScaleState.value * beatPopAnimatable.value
-                scaleX = scale
-                scaleY = scale
-            },
-        contentAlignment = Alignment.Center,
-    ) {
-        if (isFinalThreeSeconds) {
-            Canvas(modifier = Modifier.fillMaxSize()) {
-                val pulseProgress = beatPulseAnimatable.value
-                if (pulseProgress < 0.99f) {
-                    val baseRadius = size.minDimension / 2f
-                    val pulseRadius = baseRadius + 10.dp.toPx() * pulseProgress
-                    drawCircle(
-                        color = palette.secondary.copy(alpha = 0.36f * (1f - pulseProgress)),
-                        radius = pulseRadius,
-                    )
-                }
-            }
-        }
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .clip(CircleShape)
-                .background(palette.canvas.copy(alpha = 0.88f))
-                .border(1.dp, borderColor, CircleShape),
-            contentAlignment = Alignment.Center,
-        ) {
-            Canvas(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(4.dp),
-            ) {
-                val clampedRemaining = remainingSecondsProvider().coerceIn(0f, safeTotal)
-                val sweepFraction = if (clampedRemaining <= FINAL_COUNTDOWN_WINDOW_SECONDS) {
-                    (clampedRemaining / FINAL_COUNTDOWN_WINDOW_SECONDS).coerceIn(0f, 1f)
-                } else {
-                    (clampedRemaining / safeTotal).coerceIn(0f, 1f)
-                }
-                drawArc(
-                    color = palette.matFill,
-                    startAngle = 0f,
-                    sweepAngle = 360f,
-                    useCenter = false,
-                    style = ExerciseCountdownRingStroke,
-                )
-                drawArc(
-                    color = arcColor,
-                    startAngle = -90f,
-                    sweepAngle = 360f * sweepFraction,
-                    useCenter = false,
-                    style = ExerciseCountdownRingStroke,
-                )
-            }
-            Text(
-                text = if (isFinalThreeSeconds) {
-                    displayedSecond.toString()
-                } else {
-                    stringResource(Res.string.player_break_seconds_format, displayedSecond)
-                },
-                style = MaterialTheme.typography.headlineSmall.copy(
-                    fontSize = if (isFinalThreeSeconds) {
-                        adaptiveMetrics.countdownRingFinalFontSize
-                    } else {
-                        adaptiveMetrics.countdownRingRegularFontSize
-                    },
-                    fontWeight = FontWeight.Bold,
-                    fontFeatureSettings = "tnum",
-                ),
-                color = digitColor,
-            )
-        }
     }
 }
 

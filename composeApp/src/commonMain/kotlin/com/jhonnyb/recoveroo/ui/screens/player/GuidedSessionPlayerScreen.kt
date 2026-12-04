@@ -43,6 +43,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.withFrameNanos
@@ -89,7 +90,6 @@ import kotlin.math.ceil
 
 private const val STAGE_MORPH_DURATION_MILLISECONDS = 560
 private const val CONTROLS_AUTO_HIDE_MILLISECONDS = 3_000L
-private const val TIMER_TICK_MILLISECONDS = 1_000L
 
 @Composable
 fun GuidedSessionPlayerScreen(
@@ -117,6 +117,9 @@ fun GuidedSessionPlayerScreen(
     }
 
     val cycleProgressState = remember { mutableFloatStateOf(0f) }
+    val activeSideRemainingSecondsState = remember { mutableFloatStateOf(0f) }
+    val transitionRemainingSecondsState = remember { mutableFloatStateOf(0f) }
+    val lastSyncedTransitionSecond = remember { mutableIntStateOf(0) }
     val latestState by rememberUpdatedState(state)
     val activeExercise = state.currentExercise
     val activeSpec = remember(activeExercise.mediaKey) {
@@ -124,6 +127,11 @@ fun GuidedSessionPlayerScreen(
     }
     val exerciseCopy = remember(activeExercise.mediaKey) {
         ExerciseCopyCatalog.resolve(activeExercise.mediaKey)
+    }
+    val stateTransitionRemainingSeconds = when (state.mode) {
+        GuidedPlayerMode.BREAK -> state.remainingBreakSeconds
+        GuidedPlayerMode.SWITCH_SIDES -> state.remainingSwitchSidesSeconds
+        GuidedPlayerMode.ACTIVE -> 0
     }
 
     PlayerBackHandlerEffect(enabled = true) {
@@ -134,9 +142,15 @@ fun GuidedSessionPlayerScreen(
         }
     }
 
+    LaunchedEffect(state.currentExerciseIndex, state.currentSide, state.currentSet, state.mode) {
+        cycleProgressState.floatValue = 0f
+        activeSideRemainingSecondsState.floatValue = activeExercise.singleSideDurationSeconds.toFloat()
+    }
+
     LaunchedEffect(
         state.currentExerciseIndex,
         state.currentSide,
+        state.currentSet,
         state.mode,
         state.isPaused,
         state.isInfoSheetVisible,
@@ -150,6 +164,9 @@ fun GuidedSessionPlayerScreen(
         var previousFrameNanos = withFrameNanos { it }
         var elapsedActiveMilliseconds = 0L
         var lastDispatchedCountdownSecond = 0
+        var completedRepsInLoop = (state.currentRepetition - 1).coerceAtLeast(0)
+        val totalSideDurationSeconds = activeExercise.singleSideDurationSeconds.toFloat()
+
         while (true) {
             val currentFrameNanos = withFrameNanos { it }
             val deltaSeconds = ((currentFrameNanos - previousFrameNanos) / 1_000_000_000f)
@@ -159,16 +176,30 @@ fun GuidedSessionPlayerScreen(
 
             val nextProgress = cycleProgressState.floatValue + deltaSeconds / activeExercise.repetitionPaceSeconds
             if (nextProgress >= 1f) {
-                cycleProgressState.floatValue = nextProgress % 1f
                 if (state.mode == GuidedPlayerMode.ACTIVE) {
-                    onIntent(GuidedSessionPlayerIntent.CompleteRepetitionCycle)
+                    val nextCompletedReps = completedRepsInLoop + 1
+                    if (nextCompletedReps >= activeExercise.targetRepetitions) {
+                        cycleProgressState.floatValue = 1f
+                        activeSideRemainingSecondsState.floatValue = 0f
+                        onIntent(GuidedSessionPlayerIntent.CompleteRepetitionCycle)
+                        break
+                    } else {
+                        completedRepsInLoop = nextCompletedReps
+                        cycleProgressState.floatValue = nextProgress % 1f
+                        onIntent(GuidedSessionPlayerIntent.CompleteRepetitionCycle)
+                    }
+                } else {
+                    cycleProgressState.floatValue = nextProgress % 1f
                 }
             } else {
                 cycleProgressState.floatValue = nextProgress
             }
 
             if (state.mode == GuidedPlayerMode.ACTIVE) {
-                val remainingActiveSeconds = latestState.remainingActiveSideSeconds(cycleProgressState.floatValue)
+                val elapsedInSide = (completedRepsInLoop + cycleProgressState.floatValue) *
+                    activeExercise.repetitionPaceSeconds
+                val remainingActiveSeconds = (totalSideDurationSeconds - elapsedInSide).coerceAtLeast(0f)
+                activeSideRemainingSecondsState.floatValue = remainingActiveSeconds
                 if (remainingActiveSeconds in 0.01f..3.0f) {
                     val displayedSecond = ceil(remainingActiveSeconds).toInt().coerceIn(1, 3)
                     if (displayedSecond != lastDispatchedCountdownSecond) {
@@ -203,18 +234,62 @@ fun GuidedSessionPlayerScreen(
         }
     }
 
-    LaunchedEffect(state.currentExerciseIndex, state.currentSide, state.mode) {
-        cycleProgressState.floatValue = 0f
+    LaunchedEffect(state.mode, state.currentExerciseIndex, state.currentSet, state.isBetweenSetsBreak) {
+        if (state.mode == GuidedPlayerMode.BREAK || state.mode == GuidedPlayerMode.SWITCH_SIDES) {
+            transitionRemainingSecondsState.floatValue = stateTransitionRemainingSeconds.toFloat()
+            lastSyncedTransitionSecond.intValue = stateTransitionRemainingSeconds
+        } else {
+            transitionRemainingSecondsState.floatValue = 0f
+            lastSyncedTransitionSecond.intValue = 0
+        }
     }
 
-    LaunchedEffect(state.mode, state.isPaused, state.isInfoSheetVisible, state.isExitConfirmationVisible) {
+    LaunchedEffect(state.mode, stateTransitionRemainingSeconds) {
+        if ((state.mode == GuidedPlayerMode.BREAK || state.mode == GuidedPlayerMode.SWITCH_SIDES) &&
+            stateTransitionRemainingSeconds > lastSyncedTransitionSecond.intValue
+        ) {
+            val addedSeconds = stateTransitionRemainingSeconds - lastSyncedTransitionSecond.intValue
+            transitionRemainingSecondsState.floatValue += addedSeconds.toFloat()
+            lastSyncedTransitionSecond.intValue = stateTransitionRemainingSeconds
+        }
+    }
+
+    LaunchedEffect(
+        state.mode,
+        state.currentExerciseIndex,
+        state.currentSet,
+        state.isBetweenSetsBreak,
+        state.isInfoSheetVisible,
+        state.isExitConfirmationVisible,
+    ) {
         if ((state.mode == GuidedPlayerMode.BREAK || state.mode == GuidedPlayerMode.SWITCH_SIDES) &&
             !state.isInfoSheetVisible &&
             !state.isExitConfirmationVisible
         ) {
-            while (true) {
-                delay(TIMER_TICK_MILLISECONDS)
+            if (transitionRemainingSecondsState.floatValue <= 0f && stateTransitionRemainingSeconds <= 0) {
                 onIntent(GuidedSessionPlayerIntent.TickTimerSecond)
+                return@LaunchedEffect
+            }
+            var previousFrameNanos = withFrameNanos { it }
+            while (true) {
+                val currentFrameNanos = withFrameNanos { it }
+                val deltaSeconds = ((currentFrameNanos - previousFrameNanos) / 1_000_000_000f)
+                    .coerceIn(0f, 0.05f)
+                previousFrameNanos = currentFrameNanos
+
+                val nextRemaining = (transitionRemainingSecondsState.floatValue - deltaSeconds)
+                    .coerceAtLeast(0f)
+                transitionRemainingSecondsState.floatValue = nextRemaining
+
+                val nextWholeSecond = ceil(nextRemaining).toInt()
+                if (nextWholeSecond < lastSyncedTransitionSecond.intValue) {
+                    val ticksToDispatch = lastSyncedTransitionSecond.intValue - nextWholeSecond
+                    lastSyncedTransitionSecond.intValue = nextWholeSecond
+                    repeat(ticksToDispatch) {
+                        onIntent(GuidedSessionPlayerIntent.TickTimerSecond)
+                    }
+                    if (nextWholeSecond <= 0) break
+                }
             }
         }
     }
@@ -305,7 +380,7 @@ fun GuidedSessionPlayerScreen(
                         latestState.remainingSessionSeconds(cycleProgressState.floatValue)
                     },
                     remainingActiveSideSecondsProvider = {
-                        latestState.remainingActiveSideSeconds(cycleProgressState.floatValue)
+                        activeSideRemainingSecondsState.floatValue
                     },
                     isControlsOverlayVisible = isControlsOverlayVisible,
                     isBetweenSetsRest = isBottomTransitionStripVisible,
@@ -333,6 +408,7 @@ fun GuidedSessionPlayerScreen(
             ) {
                 BetweenSetsRestBottomStrip(
                     state = state,
+                    remainingSecondsProvider = { transitionRemainingSecondsState.floatValue },
                     onIntent = onIntent,
                     adaptiveMetrics = adaptiveMetrics,
                 )
@@ -350,6 +426,7 @@ fun GuidedSessionPlayerScreen(
                 UpNextBreakPanel(
                     state = state,
                     exerciseCopy = exerciseCopy,
+                    remainingSecondsProvider = { transitionRemainingSecondsState.floatValue },
                     onIntent = onIntent,
                     adaptiveMetrics = adaptiveMetrics,
                 )
@@ -367,6 +444,7 @@ fun GuidedSessionPlayerScreen(
             ) {
                 SwitchSidesBottomStrip(
                     state = state,
+                    remainingSecondsProvider = { transitionRemainingSecondsState.floatValue },
                     onStartNextSide = { onIntent(GuidedSessionPlayerIntent.StartNextSide) },
                     adaptiveMetrics = adaptiveMetrics,
                 )
