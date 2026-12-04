@@ -152,9 +152,13 @@ class AppleAudioCueService : AudioCueService {
     }
 
     override suspend fun getAvailableVoices(): List<VoiceOption> {
-        val defaultLanguage = NSLocale.currentLocale.languageCode
+        val defaultLanguage = AVSpeechSynthesisVoice.currentLanguageCode()
+            .substringBefore('-')
+            .substringBefore('_')
+            .ifBlank { NSLocale.currentLocale.languageCode }
         val voices = AVSpeechSynthesisVoice.speechVoices()
             .filterIsInstance<AVSpeechSynthesisVoice>()
+            .filterNot { isNoveltyOrRoboticVoice(it) }
 
         return voices
             .distinctBy { it.identifier }
@@ -163,6 +167,7 @@ class AppleAudioCueService : AudioCueService {
                     it.language.startsWith(defaultLanguage, ignoreCase = true)
                 }
                     .thenByDescending { it.quality }
+                    .thenByDescending { it.identifier.contains("siri", ignoreCase = true) }
                     .thenBy { it.language }
                     .thenBy { it.name },
             )
@@ -224,10 +229,7 @@ class AppleAudioCueService : AudioCueService {
     ) {
         val utterance = AVSpeechUtterance.speechUtteranceWithString(text).apply {
             rate = AVSpeechUtteranceDefaultSpeechRate * AudioCueSpeech.VOICE_SPEECH_RATE
-            val normalizedVoiceId = voiceId?.trim()?.takeIf { it.isNotEmpty() }
-            if (normalizedVoiceId != null) {
-                voice = AVSpeechSynthesisVoice.voiceWithIdentifier(normalizedVoiceId)
-            }
+            voice = resolvePreferredVoice(voiceId)
         }
 
         val delegate = SpeechCompletionDelegate(
@@ -238,6 +240,63 @@ class AppleAudioCueService : AudioCueService {
         speechDelegate = delegate
         speechSynthesizer.delegate = delegate
         speechSynthesizer.speakUtterance(utterance)
+    }
+
+    private fun resolvePreferredVoice(voiceId: String?): AVSpeechSynthesisVoice? {
+        val normalizedVoiceId = voiceId?.trim()?.takeIf { it.isNotEmpty() }
+        if (normalizedVoiceId != null) {
+            AVSpeechSynthesisVoice.voiceWithIdentifier(normalizedVoiceId)?.let { return it }
+        }
+
+        val currentLanguageTag = AVSpeechSynthesisVoice.currentLanguageCode()
+        val primaryLanguage = currentLanguageTag
+            .substringBefore('-')
+            .substringBefore('_')
+            .ifBlank { NSLocale.currentLocale.languageCode }
+
+        val naturalVoices = AVSpeechSynthesisVoice.speechVoices()
+            .filterIsInstance<AVSpeechSynthesisVoice>()
+            .filterNot { isNoveltyOrRoboticVoice(it) }
+
+        val evanPreferred = naturalVoices
+            .filter {
+                it.language.startsWith(primaryLanguage, ignoreCase = true) &&
+                    it.name.equals(PREFERRED_DEFAULT_VOICE_NAME, ignoreCase = true) &&
+                    it.quality >= AVSpeechSynthesisVoiceQualityEnhanced
+            }
+            .maxByOrNull { it.quality }
+        if (evanPreferred != null) return evanPreferred
+
+        val voiceQualityComparator = compareBy<AVSpeechSynthesisVoice> { it.quality }
+            .thenBy { it.identifier.contains("siri", ignoreCase = true) }
+
+        val exactLocalePreferred = naturalVoices
+            .filter {
+                it.language.equals(currentLanguageTag, ignoreCase = true) &&
+                    (it.quality >= AVSpeechSynthesisVoiceQualityEnhanced ||
+                        it.identifier.contains("siri", ignoreCase = true))
+            }
+            .maxWithOrNull(voiceQualityComparator)
+        if (exactLocalePreferred != null) return exactLocalePreferred
+
+        val sameLanguagePreferred = naturalVoices
+            .filter {
+                it.language.startsWith(primaryLanguage, ignoreCase = true) &&
+                    (it.quality >= AVSpeechSynthesisVoiceQualityEnhanced ||
+                        it.identifier.contains("siri", ignoreCase = true))
+            }
+            .maxWithOrNull(voiceQualityComparator)
+        if (sameLanguagePreferred != null) return sameLanguagePreferred
+
+        return AVSpeechSynthesisVoice.voiceWithLanguage(currentLanguageTag)
+            ?: AVSpeechSynthesisVoice.voiceWithLanguage(primaryLanguage)
+    }
+
+    private fun isNoveltyOrRoboticVoice(voice: AVSpeechSynthesisVoice): Boolean {
+        val normalizedId = voice.identifier.lowercase()
+        return normalizedId.contains("eloquence") ||
+            normalizedId.contains("novelty") ||
+            normalizedId.startsWith("com.apple.speech.synthesis.voice.")
     }
 
     private fun finishSpeechIfCurrent(token: Long) {
@@ -396,6 +455,7 @@ class AppleAudioCueService : AudioCueService {
 
     private companion object {
         const val AUDIO_BUNDLE_DIRECTORY = "audio"
+        const val PREFERRED_DEFAULT_VOICE_NAME = "Evan"
         const val AMBIENT_NORMAL_GAIN = 1.0f
         const val AMBIENT_DUCKED_GAIN = 0.28f
         const val AMBIENT_DUCK_FADE_SECONDS = 0.08

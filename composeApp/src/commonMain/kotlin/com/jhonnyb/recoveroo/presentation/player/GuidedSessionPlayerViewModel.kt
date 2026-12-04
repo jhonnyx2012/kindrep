@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -126,6 +127,8 @@ class GuidedSessionPlayerViewModel(
         }
 
         viewModelScope.launch {
+            val initialPreferences = userPreferencesRepository.preferences.first()
+            selectedVoiceId = initialPreferences.selectedVoiceId
             val routineWithExercises = routineRepository.getRoutineById(targetRoutineId)
             if (routineWithExercises == null) {
                 mutableState.update {
@@ -163,7 +166,7 @@ class GuidedSessionPlayerViewModel(
                 .initialBreakDurationSeconds(breakSeconds)
             loadedRoutineId = routineWithExercises.routine.id
             sessionStartedAtEpochMilliseconds = currentTimeMillisProvider()
-            val currentAmbientEnabled = mutableState.value.isBuiltInAmbientEnabled
+            val currentAmbientEnabled = initialPreferences.isBuiltInAmbientEnabled
             mutableState.update {
                 GuidedSessionPlayerState(
                     routineName = routineWithExercises.routine.name,
