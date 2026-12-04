@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
@@ -166,36 +167,42 @@ fun AutoHidingTransportOverlay(
                 .playerOverlayVignette(palette),
         )
 
-        OverlayTopActionsBar(
-            isInteractive = isVisible,
-            isBuiltInAmbientEnabled = isBuiltInAmbientEnabled,
-            alphaState = topBarAlphaState,
-            progressState = topBarProgressState,
-            adaptiveMetrics = adaptiveMetrics,
-            onExit = { onIntent(GuidedSessionPlayerIntent.RequestExitSession) },
-            onToggleAmbient = { onIntent(GuidedSessionPlayerIntent.ToggleBackgroundAmbient) },
-            onOpenInfo = { onIntent(GuidedSessionPlayerIntent.OpenInfoSheet) },
+        Box(
             modifier = Modifier
-                .align(Alignment.TopCenter)
-                .fillMaxWidth()
-                .padding(
-                    horizontal = adaptiveMetrics.horizontalPadding,
-                    vertical = adaptiveMetrics.headerTopPadding,
-                ),
-        )
+                .fillMaxSize()
+                .safeDrawingPadding(),
+        ) {
+            OverlayTopActionsBar(
+                isInteractive = isVisible,
+                isBuiltInAmbientEnabled = isBuiltInAmbientEnabled,
+                alphaState = topBarAlphaState,
+                progressState = topBarProgressState,
+                adaptiveMetrics = adaptiveMetrics,
+                onExit = { onIntent(GuidedSessionPlayerIntent.RequestExitSession) },
+                onToggleAmbient = { onIntent(GuidedSessionPlayerIntent.ToggleBackgroundAmbient) },
+                onOpenInfo = { onIntent(GuidedSessionPlayerIntent.OpenInfoSheet) },
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .padding(
+                        horizontal = adaptiveMetrics.horizontalPadding,
+                        vertical = adaptiveMetrics.headerTopPadding,
+                    ),
+            )
 
-        CenterIconTransportCluster(
-            isInteractive = isVisible,
-            isPaused = isPaused,
-            heroAlphaState = heroAlphaState,
-            heroScaleState = heroScaleState,
-            sideAlphaState = sideAlphaState,
-            sideProgressState = sideProgressState,
-            onPrevious = { onIntent(GuidedSessionPlayerIntent.PreviousExercise) },
-            onTogglePause = { onIntent(GuidedSessionPlayerIntent.TogglePause) },
-            onNext = { onIntent(GuidedSessionPlayerIntent.NextExercise) },
-            modifier = Modifier.align(Alignment.Center),
-        )
+            CenterIconTransportCluster(
+                isInteractive = isVisible,
+                isPaused = isPaused,
+                heroAlphaState = heroAlphaState,
+                heroScaleState = heroScaleState,
+                sideAlphaState = sideAlphaState,
+                sideProgressState = sideProgressState,
+                onPrevious = { onIntent(GuidedSessionPlayerIntent.PreviousExercise) },
+                onTogglePause = { onIntent(GuidedSessionPlayerIntent.TogglePause) },
+                onNext = { onIntent(GuidedSessionPlayerIntent.NextExercise) },
+                modifier = Modifier.align(Alignment.Center),
+            )
+        }
     }
 }
 
